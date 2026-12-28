@@ -3,6 +3,7 @@ dist
 build
 coverage
 packages/create/src/templates
+packages/preview/playground/public/samples
 *.tsbuildinfo
 .tmp
 pnpm-lock.yaml

@@ -5,6 +5,7 @@ import {
   FileImage,
   FileSpreadsheet,
   FileText,
+  FolderOpen,
   Globe,
   Link2,
   Presentation,
@@ -12,6 +13,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useState, type DragEvent, type FormEvent } from "react";
+import { PLAYGROUND_SAMPLES } from "../samples.js";
 
 interface PreviewSidebarProps {
   /** 已注册的全部预览适配器 */
@@ -32,6 +34,8 @@ interface PreviewSidebarProps {
   onSubmitUrl: (url: string) => void;
   /** 选择或拖入本地文件 */
   onSelectFile: (file: File) => void;
+  /** 选择内置测试素材 */
+  onSelectSample: (sampleUrl: string) => void;
   /** 手动切换适配器 */
   onSelectAdapter: (adapterId: string) => void;
   /** 清空当前文件并恢复默认状态 */
@@ -75,6 +79,7 @@ export function PreviewSidebar({
   onUrlInputChange,
   onSubmitUrl,
   onSelectFile,
+  onSelectSample,
   onSelectAdapter,
   onClear,
 }: PreviewSidebarProps) {
@@ -89,6 +94,9 @@ export function PreviewSidebar({
   const acceptExtensions = adapters
     .flatMap((adapter) => adapter.extensions.map((ext) => `.${ext}`))
     .join(",");
+
+  const activeAdapterId = resolvedAdapter?.id ?? adapters[0]?.id;
+  const visibleSamples = PLAYGROUND_SAMPLES.filter((item) => item.adapterId === activeAdapterId);
 
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -292,6 +300,46 @@ export function PreviewSidebar({
             })}
           </div>
         </section>
+
+        {/* 区块五：内置测试素材（随当前选中渲染器联动） */}
+        {visibleSamples.length > 0 && (
+          <section className="flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-foreground">
+                <FolderOpen className="size-3.5 text-muted-foreground" />
+                内置测试素材
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                {resolvedAdapter?.label ?? "示例文件"}
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              {visibleSamples.map((sample) => {
+                const isSelected = source === sample.url;
+                return (
+                  <button
+                    key={sample.id}
+                    type="button"
+                    onClick={() => onSelectSample(sample.url)}
+                    className={
+                      isSelected
+                        ? "flex cursor-pointer flex-col gap-0.5 rounded-md border border-primary bg-primary/10 px-3 py-2 text-left transition-colors"
+                        : "flex cursor-pointer flex-col gap-0.5 rounded-md border border-border bg-background px-3 py-2 text-left transition-colors hover:bg-accent hover:text-accent-foreground"
+                    }
+                  >
+                    <span className="truncate text-xs font-medium text-foreground">
+                      {sample.label}
+                    </span>
+                    <span className="truncate text-[11px] text-muted-foreground">
+                      {sample.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </div>
     </aside>
   );

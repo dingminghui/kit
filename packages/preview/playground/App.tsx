@@ -6,6 +6,7 @@ import { pdfAdapter } from "@kit/preview/pdf";
 import { pptxAdapter } from "@kit/preview/pptx";
 import { useState } from "react";
 import { PreviewSidebar } from "./components/PreviewSidebar.js";
+import { PLAYGROUND_SAMPLES } from "./samples.js";
 
 const adapters = [pdfAdapter, docxAdapter, excelAdapter, pptxAdapter, imageAdapter] as const;
 
@@ -14,7 +15,7 @@ function extractDisplayName(source?: File | string): string | undefined {
   if (!source) return undefined;
   if (source instanceof File) return source.name;
   try {
-    const raw = new URL(source).pathname.split("/").pop();
+    const raw = new URL(source, window.location.origin).pathname.split("/").pop();
     return raw ? decodeURIComponent(raw) : source;
   } catch {
     return source;
@@ -48,8 +49,21 @@ export function App() {
     setManualAdapterId(undefined);
   }
 
+  function handleSelectSample(sampleUrl: string) {
+    setSource(sampleUrl);
+    setUrlInput("");
+    setManualAdapterId(undefined);
+  }
+
   function handleSelectAdapter(adapterId: string) {
     setManualAdapterId(adapterId);
+    // 若当前加载的是其他格式的内置示例，切换渲染器时自动清空，避免错配报错
+    if (
+      typeof source === "string" &&
+      PLAYGROUND_SAMPLES.some((item) => item.url === source && item.adapterId !== adapterId)
+    ) {
+      setSource(undefined);
+    }
   }
 
   function handleClear() {
@@ -82,6 +96,7 @@ export function App() {
         onClear={handleClear}
         onSelectAdapter={handleSelectAdapter}
         onSelectFile={handleSelectFile}
+        onSelectSample={handleSelectSample}
         onSubmitUrl={handleSubmitUrl}
         onUrlInputChange={setUrlInput}
       />
