@@ -32,6 +32,9 @@ try {
     await access(path.join(projectDirectory, "src/pages", page, "components"));
     await access(path.join(projectDirectory, "src/pages", page, "hooks"));
   }
+  for (const component of ["ErrorFallback.tsx", "RouteErrorBoundary.tsx", "PageLoader.tsx"]) {
+    await access(path.join(projectDirectory, "src/components", component));
+  }
   const indexHtml = await readFile(path.join(projectDirectory, "index.html"), "utf8");
   assert.ok(indexHtml.includes("viewport-fit=cover"), "index.html 缺少 viewport-fit=cover");
   assert.ok(indexHtml.includes("telephone=no"), "index.html 缺少 format-detection telephone=no");
@@ -61,6 +64,7 @@ try {
   );
   for (const name of [
     "zustand",
+    "sonner",
     "radix-ui",
     "lucide-react",
     "clsx",

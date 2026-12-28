@@ -227,6 +227,7 @@ function generatePackageJson(
       "react-dom": versions["react-dom"],
       "react-error-boundary": versions["react-error-boundary"],
       "react-router": versions["react-router"],
+      sonner: versions.sonner,
       "tailwind-merge": versions["tailwind-merge"],
       "tw-animate-css": versions["tw-animate-css"],
       zustand: versions.zustand,

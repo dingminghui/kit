@@ -1,3 +1,4 @@
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { RootLayout } from "@/layouts/RootLayout";
 import { About } from "@/pages/About";
@@ -8,20 +9,25 @@ import { createBrowserRouter } from "react-router";
 
 export const router = createBrowserRouter([
   {
-    path: "login",
-    Component: RootLayout,
-    children: [{ index: true, Component: Login }],
-  },
-  {
-    path: "/",
-    Component: AuthLayout,
+    ErrorBoundary: RouteErrorBoundary,
     children: [
-      { index: true, Component: Home },
-      { path: "about", Component: About },
+      {
+        path: "login",
+        Component: RootLayout,
+        children: [{ index: true, Component: Login }],
+      },
+      {
+        path: "/",
+        Component: AuthLayout,
+        children: [
+          { index: true, Component: Home },
+          { path: "about", Component: About },
+        ],
+      },
+      {
+        path: "*",
+        Component: NotFound,
+      },
     ],
-  },
-  {
-    path: "*",
-    Component: NotFound,
   },
 ]);
