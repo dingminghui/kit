@@ -6,7 +6,7 @@ import type { Command } from "./types.js";
  * 所有可执行的命令（包括业务命令和元命令）
  */
 export const commands: Command[] = [
-  ...registeredCommands, // 业务命令（create, add 等）
+  ...registeredCommands, // 业务命令（create 等）
   listCommand, // 元命令（list）
 ];
 

@@ -1,0 +1,34 @@
+# {{PROJECT_NAME}}
+
+{{PROJECT_DESCRIPTION}}
+
+## 技术栈与命令
+
+使用 Vite 7、React 19、TypeScript 5（严格模式、`verbatimModuleSyntax`）、Tailwind CSS v4、React Router v7 和 TanStack Query。`@/*` 指向 `./src/*`。
+
+- `pnpm dev` 启动开发服务，`pnpm build:develop` 构建开发包，两者读取 `.env.develop`。
+- `pnpm build:uat` 读取 `.env.uat` 构建验收包，`pnpm build` 读取 `.env.production` 构建生产包。
+- 通过 `import.meta.env.VITE_BASE_URL` 读取 API 地址。新增环境变量时同步更新三份配置和 `src/vite-env.d.ts`。
+- `pnpm lint` 检查类型、ESLint 和 Stylelint，`pnpm format:check` 检查 Prettier 格式。
+- `pnpm test` 运行 Vitest 和 Testing Library 测试。用 `pnpm validate` 一次执行静态检查、格式检查和测试（启用 Playwright 时包含端到端测试）。
+
+## 变更原则
+
+- 动手前先读相关代码，明确目标、假设和验收方式。遇到影响实现的歧义，先向用户确认。
+- 优先用最简单的方案满足当前需求，避免为假想的扩展提前抽象。
+- 只修改与任务直接相关的代码，沿用现有风格。不要顺手重构，清理本次改动造成的无用导入、变量和函数。
+
+## 前端约定
+
+- 路由页面按 `src/pages/<PageName>/{components,hooks,index.ts}` 组织，页面私有组件与自定义 Hook 放在对应目录下，通过 `index.ts` 统一导出。
+- 用 Zustand 管理跨组件共享的客户端状态，用 TanStack Query 缓存服务端数据。
+- 优先复用 `src/components/ui` 中的 shadcn/ui 组件（Radix UI，`radix-nova` 风格）。图标优先用 Lucide，合并类名时从 `@/libs/utils` 导入 `cn`（`src/libs/utils.ts`）。
+- 常规布局优先用 Tailwind 工具类。新增主题变量前先检查 `src/global.css` 中可复用的变量。复杂动画、安全区适配和第三方组件样式覆写放在 CSS Module（`*.module.css`）中。
+- 先查已有组件库和项目公共组件，无法满足需求时再自建。复用单色 SVG 图标，去掉设计稿导出的固定色值，用 `currentColor` 控制填充或描边。品牌标识和多色插画保留原色。
+- 按真实后端契约定义 API、类型、Query、Mutation 和 Mock。契约缺失时先确认，禁止编造字段或将 Mock 字段当作正式契约。
+
+## 交付与提交
+
+- 未经用户明确指令，不得主动执行 `git commit`。
+- 交付、提交或结束任务前，必须运行 `pnpm run format:check` 和 `pnpm run lint`，也可运行覆盖两者的 `pnpm run validate`。
+- 任一检查失败，立即停止交付，明确说明失败项、原因和涉及文件。修复并重新检查通过后才能交付。

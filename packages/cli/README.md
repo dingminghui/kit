@@ -28,15 +28,6 @@ kit list
 kit create [项目名称]
 ```
 
-### add - 向现有项目添加模块
-
-向当前项目 `src/libs` 添加可复用模块，并自动安装模块依赖。
-
-```bash
-kit add pdf-viewer
-kit add chat
-```
-
 ## 添加新命令
 
 要添加新的命令（例如支持 Vue、Nuxt 等脚手架）：

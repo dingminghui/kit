@@ -1,4 +1,3 @@
-import { addCommand } from "./add.js";
 import { createCommand } from "./create.js";
 import type { Command } from "./types.js";
 
@@ -7,7 +6,6 @@ import type { Command } from "./types.js";
  * 所有业务命令在此注册（不包括 list 等元命令）
  */
 export const registeredCommands: Command[] = [
-  addCommand,
   createCommand,
   // 未来添加新命令只需在此处添加一行
 ];
