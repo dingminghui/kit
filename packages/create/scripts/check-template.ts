@@ -25,6 +25,7 @@ try {
   process.chdir(directory);
   await generateProject({ projectName, description, features });
 
+  await access(path.join(projectDirectory, ".git"));
   await access(path.join(projectDirectory, ".editorconfig"));
   for (const page of ["Home", "About", "Login"]) {
     await access(path.join(projectDirectory, "src/pages", page, "index.ts"));

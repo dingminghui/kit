@@ -1,12 +1,6 @@
 export default {
   extends: ["stylelint-config-standard"],
-  ignoreFiles: [
-    "**/node_modules/**",
-    "**/dist/**",
-    "**/build/**",
-    "**/coverage/**",
-    "**/storybook-static/**",
-  ],
+  ignoreFiles: ["**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**"],
   rules: {
     "import-notation": "string",
     "alpha-value-notation": null,

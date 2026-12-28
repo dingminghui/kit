@@ -15,8 +15,8 @@ export default defineConfig(() => ({
     clearMocks: true,
     coverage: {
       enabled: true,
-      exclude: ["src/main.tsx"],
-      include: ["src/**/*"],
+      exclude: ["src/main.tsx", "src/test-setup.ts", "src/**/*.d.ts", "src/**/*.test.ts?(x)"],
+      include: ["src/**/*.{ts,tsx}"],
       reporter: ["text", "lcov"],
       reportsDirectory: "coverage",
     },

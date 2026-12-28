@@ -1,4 +1,6 @@
+import chalk from "chalk";
 import fs from "fs-extra";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
 import ora from "ora";
@@ -78,27 +80,40 @@ export async function generateProject(options: ProjectOptions): Promise<void> {
       spinner.succeed("API 请求层添加完成");
     }
 
-    // 安装依赖
-    spinner.start("正在安装依赖...");
-    try {
-      await installDependencies(targetDir);
-      spinner.succeed("依赖安装完成");
-    } catch (error) {
-      spinner.fail("依赖安装失败");
-      if (!process.stdin.isTTY) {
-        throw error;
+    // 初始化 Git 仓库（不自动提交）
+    if (options.gitInit !== false) {
+      spinner.start("正在初始化 Git 仓库...");
+      const gitResult = spawnSync("git", ["init"], { cwd: targetDir, stdio: "ignore" });
+      if (gitResult.error || gitResult.status !== 0) {
+        spinner.warn("Git 仓库初始化失败，可稍后手动执行 git init");
+      } else {
+        spinner.succeed("Git 仓库初始化完成");
       }
+    }
 
-      const { shouldContinue } = await prompts({
-        type: "confirm",
-        name: "shouldContinue",
-        message: "依赖安装失败，项目文件已生成。是否继续（可稍后手动执行 pnpm install）？",
-        initial: true,
-      });
+    // 安装依赖
+    if (options.install !== false) {
+      spinner.start("正在安装依赖...");
+      try {
+        await installDependencies(targetDir);
+        spinner.succeed("依赖安装完成");
+      } catch (error) {
+        spinner.fail("依赖安装失败");
+        if (!process.stdin.isTTY) {
+          throw error;
+        }
 
-      if (!shouldContinue) {
-        await rollback.execute();
-        return;
+        const { shouldContinue } = await prompts({
+          type: "confirm",
+          name: "shouldContinue",
+          message: "依赖安装失败，项目文件已生成。是否继续（可稍后手动执行 pnpm install）？",
+          initial: true,
+        });
+
+        if (!shouldContinue) {
+          await rollback.execute();
+          return;
+        }
       }
     }
 
@@ -248,6 +263,39 @@ function generatePackageJson(
   };
 }
 
-function showSuccessMessage(_options: ProjectOptions): void {
-  // 暂时没有实现，预留用于显示成功消息
+function showSuccessMessage(options: ProjectOptions): void {
+  const skippedInstall = options.install === false;
+  const withMsw = options.features.includes("msw");
+  const withPlaywright = options.features.includes("playwright");
+
+  console.log();
+  console.log(chalk.bold.green(`✨ 项目 ${options.projectName} 创建成功！`));
+  console.log();
+  console.log("下一步:");
+  console.log(`  ${chalk.cyan(`cd ${options.projectName}`)}`);
+  if (skippedInstall) {
+    console.log(`  ${chalk.cyan("pnpm install")}`);
+  }
+  console.log(
+    `  ${chalk.cyan("pnpm dev")}          ${chalk.gray("# 启动开发服务 (.env.develop)")}`,
+  );
+  console.log(`  ${chalk.cyan("pnpm validate")}     ${chalk.gray("# 类型 + Lint + 格式 + 测试")}`);
+  console.log(
+    `  ${chalk.cyan("pnpm dlx shadcn@latest add button")} ${chalk.gray("# 按需添加 shadcn/ui 组件")}`,
+  );
+  if (withMsw) {
+    console.log(`  ${chalk.cyan("pnpm dev:mock")}     ${chalk.gray("# 启动 MSW Mock 开发环境")}`);
+  }
+  if (withPlaywright) {
+    console.log(
+      `  ${chalk.cyan("pnpm prepare:e2e && pnpm test:e2e:ci")} ${chalk.gray("# 安装浏览器并运行 E2E")}`,
+    );
+  }
+  console.log();
+  console.log(
+    chalk.gray(
+      "提示: 已生成 AGENTS.md（默认被 .gitignore 忽略），并配置了 develop / uat / production 三套环境。",
+    ),
+  );
+  console.log();
 }
