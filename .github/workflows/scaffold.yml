@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/scaffold.yml"
       - ".node-version"
+      - "packages/cli/**"
       - "packages/create/**"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -13,11 +14,36 @@ on:
     paths:
       - ".github/workflows/scaffold.yml"
       - ".node-version"
+      - "packages/cli/**"
       - "packages/create/**"
       - "package.json"
       - "pnpm-lock.yaml"
 
 jobs:
+  cli-and-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".node-version"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm run lint:check
+      - run: pnpm run format:check
+      - run: pnpm test
+      - run: |
+          pnpm kit --version
+          pnpm kit --help
+          pnpm kit create --help
+          tmp_dir="$(mktemp -d)"
+          (cd "$tmp_dir" && node "$GITHUB_WORKSPACE/packages/cli/dist/index.js" create smoke-app -f api --no-install --yes)
+          test -d "$tmp_dir/smoke-app/.git"
+          test -f "$tmp_dir/smoke-app/AGENTS.md"
+          rm -rf "$tmp_dir"
+
   verify:
     runs-on: ubuntu-latest
     strategy:

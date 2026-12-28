@@ -27,11 +27,14 @@ try {
 
   await access(path.join(projectDirectory, ".git"));
   await access(path.join(projectDirectory, ".editorconfig"));
-  for (const page of ["Home", "About", "Login"]) {
+  for (const page of ["Home", "About", "Login", "NotFound"]) {
     await access(path.join(projectDirectory, "src/pages", page, "index.ts"));
     await access(path.join(projectDirectory, "src/pages", page, "components"));
     await access(path.join(projectDirectory, "src/pages", page, "hooks"));
   }
+  const indexHtml = await readFile(path.join(projectDirectory, "index.html"), "utf8");
+  assert.ok(indexHtml.includes("viewport-fit=cover"), "index.html 缺少 viewport-fit=cover");
+  assert.ok(indexHtml.includes("telephone=no"), "index.html 缺少 format-detection telephone=no");
   const components = JSON.parse(
     await readFile(path.join(projectDirectory, "components.json"), "utf8"),
   );

@@ -16,6 +16,7 @@
   ],
   "scripts": {
     "build": "tsup && rm -rf dist/templates && mkdir -p dist/templates && cp -r src/templates/* dist/templates/",
+    "test": "tsx --test src/*.test.ts src/utils/*.test.ts",
     "clean": "rm -rf dist"
   },
   "dependencies": {
