@@ -11,7 +11,7 @@ export function FilePreview({
   activeAdapterId,
   className,
 }: FilePreviewProps) {
-  const adapter = resolveAdapter(adapters, { source, fileName, activeAdapterId });
+  const adapter = resolveAdapter(adapters, { source, fileName, mimeType, activeAdapterId });
   const Renderer = adapter?.component;
 
   return (
@@ -21,12 +21,14 @@ export function FilePreview({
         className,
       )}
     >
-      <PreviewToolbar adapterLabel={adapter?.label} fileName={fileName} />
-      <div className="flex flex-1 items-center justify-center p-6 text-muted-foreground">
+      <PreviewToolbar fileName={fileName} />
+      <div className="flex min-h-0 flex-1 flex-col">
         {Renderer ? (
           <Renderer fileName={fileName} mimeType={mimeType} source={source} />
         ) : (
-          <p className="text-sm">暂未注册对应格式的预览适配器</p>
+          <p className="m-auto p-6 text-center text-sm text-muted-foreground">
+            暂未注册对应格式的预览适配器
+          </p>
         )}
       </div>
     </section>

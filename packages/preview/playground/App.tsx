@@ -1,79 +1,90 @@
-import { FilePreview } from "@kit/preview";
+import { FilePreview, resolveAdapter } from "@kit/preview";
 import { docxAdapter } from "@kit/preview/docx";
 import { excelAdapter } from "@kit/preview/excel";
 import { imageAdapter } from "@kit/preview/image";
 import { pdfAdapter } from "@kit/preview/pdf";
 import { pptxAdapter } from "@kit/preview/pptx";
-import { Upload } from "lucide-react";
 import { useState } from "react";
+import { PreviewSidebar } from "./components/PreviewSidebar.js";
 
 const adapters = [pdfAdapter, docxAdapter, excelAdapter, pptxAdapter, imageAdapter] as const;
 
+/** 从远程地址中提取展示用的文件名 */
+function extractDisplayName(source?: File | string): string | undefined {
+  if (!source) return undefined;
+  if (source instanceof File) return source.name;
+  try {
+    const raw = new URL(source).pathname.split("/").pop();
+    return raw ? decodeURIComponent(raw) : source;
+  } catch {
+    return source;
+  }
+}
+
 export function App() {
-  const [activeAdapterId, setActiveAdapterId] = useState<string>(pdfAdapter.id);
-  const [file, setFile] = useState<File | undefined>(undefined);
+  // 手动指定的渲染器 ID；有文件/地址时默认留空以启用自动识别
+  const [manualAdapterId, setManualAdapterId] = useState<string | undefined>(pdfAdapter.id);
+  const [source, setSource] = useState<File | string>();
+  const [urlInput, setUrlInput] = useState("");
+
+  const fileName = extractDisplayName(source);
+  const mimeType = source instanceof File ? source.type : undefined;
+  const resolvedAdapter = resolveAdapter(adapters, {
+    source,
+    fileName,
+    mimeType,
+    activeAdapterId: manualAdapterId,
+  });
+
+  function handleSubmitUrl(nextUrl: string) {
+    setSource(nextUrl);
+    // 清空手动覆盖，交由 resolveAdapter 根据 URL 扩展名自动定位对应渲染器
+    setManualAdapterId(undefined);
+  }
+
+  function handleSelectFile(nextFile: File) {
+    setSource(nextFile);
+    setUrlInput("");
+    setManualAdapterId(undefined);
+  }
+
+  function handleSelectAdapter(adapterId: string) {
+    setManualAdapterId(adapterId);
+  }
+
+  function handleClear() {
+    setSource(undefined);
+    setUrlInput("");
+    setManualAdapterId(pdfAdapter.id);
+  }
 
   return (
-    <main className="mx-auto flex h-screen max-w-4xl flex-col gap-4 p-6">
-      <header className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">
-            @kit/preview Playground
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            基于默认脚手架（Tailwind v4 + shadcn 语义变量 + lucide-react）的多格式预览骨架
-          </p>
-        </div>
-
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground">
-          <Upload className="size-4" />
-          选择本地文件
-          <input
-            className="hidden"
-            onChange={(event) => {
-              const selected = event.target.files?.[0];
-              setFile(selected);
-              if (selected) {
-                setActiveAdapterId("");
-              }
-            }}
-            type="file"
-          />
-        </label>
-      </header>
-
-      <nav className="flex flex-wrap gap-2">
-        {adapters.map((adapter) => {
-          const isActive = !file && activeAdapterId === adapter.id;
-          return (
-            <button
-              className={
-                isActive
-                  ? "cursor-pointer rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-                  : "cursor-pointer rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-              }
-              key={adapter.id}
-              onClick={() => {
-                setFile(undefined);
-                setActiveAdapterId(adapter.id);
-              }}
-              type="button"
-            >
-              {adapter.label}
-            </button>
-          );
-        })}
-      </nav>
-
-      <div className="min-h-0 flex-1">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-muted/20 lg:flex-row">
+      {/* 左侧：主体预览区 */}
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col p-3 sm:p-4">
         <FilePreview
-          activeAdapterId={file ? undefined : activeAdapterId}
+          activeAdapterId={manualAdapterId}
           adapters={adapters}
-          fileName={file?.name}
-          mimeType={file?.type}
-          source={file}
+          fileName={fileName}
+          mimeType={mimeType}
+          source={source}
         />
-      </div>
-    </main>
+      </main>
+
+      {/* 右侧：文件地址、上传与渲染器控制栏 */}
+      <PreviewSidebar
+        adapters={adapters}
+        fileName={fileName}
+        manualAdapterId={manualAdapterId}
+        resolvedAdapter={resolvedAdapter}
+        source={source}
+        urlInput={urlInput}
+        onClear={handleClear}
+        onSelectAdapter={handleSelectAdapter}
+        onSelectFile={handleSelectFile}
+        onSubmitUrl={handleSubmitUrl}
+        onUrlInputChange={setUrlInput}
+      />
+    </div>
   );
 }

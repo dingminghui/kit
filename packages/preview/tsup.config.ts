@@ -12,5 +12,12 @@ export default defineConfig({
   format: ["esm"],
   dts: true,
   clean: true,
-  external: ["react", "react-dom", "lucide-react", "clsx", "tailwind-merge"],
+  external: [
+    "react",
+    "react-dom",
+    "lucide-react",
+    "clsx",
+    "tailwind-merge",
+    /^(react-pdf|pdfjs-dist)(\/|$)/,
+  ],
 });

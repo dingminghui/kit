@@ -1,12 +1,10 @@
-import type { PreviewAdapter } from "../types.js";
-import { PdfPreview } from "./PdfPreview.js";
-
-export { PdfPreview } from "./PdfPreview.js";
-
-export const pdfAdapter: PreviewAdapter = {
-  id: "pdf",
-  label: "PDF",
-  extensions: ["pdf"],
-  mimeTypes: ["application/pdf"],
-  component: PdfPreview,
-};
+export { pdfAdapter } from "./adapter.js";
+export { PdfPreview } from "./components/PdfPreview.js";
+export type {
+  PdfFitMode,
+  PdfPreviewProps,
+  PdfRotation,
+  PdfSidebarTab,
+  PdfViewMode,
+} from "./types.js";
+export { configurePdfWorker } from "./utils/worker.js";

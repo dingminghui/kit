@@ -3,7 +3,7 @@ import type { PreviewRendererProps } from "../types.js";
 
 export function ImagePreview({ fileName }: PreviewRendererProps) {
   return (
-    <div className="flex flex-col items-center gap-2 text-center">
+    <div className="m-auto flex flex-col items-center gap-2 p-6 text-center">
       <ImageIcon className="size-8 text-muted-foreground" />
       <p className="text-base font-semibold text-foreground">图片预览占位（@kit/preview/image）</p>
       <p className="text-sm text-muted-foreground">

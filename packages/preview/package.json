@@ -64,5 +64,9 @@
     "typescript": "^5.9.3",
     "vite": "^7.3.1"
   },
-  "license": "ISC"
+  "license": "ISC",
+  "dependencies": {
+    "pdfjs-dist": "6.5.438",
+    "react-pdf": "^11.1.0"
+  }
 }

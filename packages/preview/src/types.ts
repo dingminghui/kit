@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 
-export type PreviewSource = string | File | Blob | ArrayBuffer;
+export type PreviewSource = string | File | Blob | ArrayBuffer | Uint8Array;
 
 export type PreviewFormat = "pdf" | "docx" | "excel" | "pptx" | "image" | "unknown";
 
