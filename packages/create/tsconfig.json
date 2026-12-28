@@ -11,7 +11,8 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "jsx": "react-jsx",
-    "baseUrl": ".",
+    "types": ["vitest/globals"],
+    "rootDirs": ["./src/templates/base/src", "./src/templates/msw/src"],
     "paths": {
       "@/*": ["./src/templates/api/src/*", "./src/templates/base/src/*"]
     }
