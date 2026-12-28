@@ -11,6 +11,7 @@
   ],
   "scripts": {
     "build": "tsup && chmod +x dist/index.js",
+    "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist"
   },
   "dependencies": {

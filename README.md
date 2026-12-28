@@ -49,6 +49,7 @@ Aliases in root `package.json`: `pnpm kit`, `pnpm create`.
 ```bash
 pnpm dev              # all packages that define dev
 pnpm build            # all packages
+pnpm typecheck        # TypeScript check across all packages
 pnpm test             # all packages
 pnpm lint             # ESLint + Stylelint (fix)
 pnpm lint:check       # check only
