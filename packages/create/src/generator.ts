@@ -166,7 +166,6 @@ async function copyPlaywrightTemplate(templatesDir: string, targetDir: string): 
 async function copyMswTemplate(templatesDir: string, targetDir: string): Promise<void> {
   const mswDir = path.join(templatesDir, "msw");
 
-  await fs.copy(path.join(mswDir, ".env.mock"), path.join(targetDir, ".env.mock"));
   await fs.copy(path.join(mswDir, "src/mocks"), path.join(targetDir, "src/mocks"));
 
   await fs.copy(path.join(mswDir, "src/main.tsx"), path.join(targetDir, "src/main.tsx"));

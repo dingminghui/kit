@@ -29,8 +29,8 @@ try {
   await access(path.join(projectDirectory, ".editorconfig"));
   for (const page of ["Home", "About", "Login", "NotFound"]) {
     await access(path.join(projectDirectory, "src/pages", page, "index.ts"));
-    await access(path.join(projectDirectory, "src/pages", page, "components"));
-    await access(path.join(projectDirectory, "src/pages", page, "hooks"));
+    await access(path.join(projectDirectory, "src/pages", page, "components", "index.ts"));
+    await access(path.join(projectDirectory, "src/pages", page, "hooks", "index.ts"));
   }
   for (const component of ["ErrorFallback.tsx", "RouteErrorBoundary.tsx", "PageLoader.tsx"]) {
     await access(path.join(projectDirectory, "src/components", component));
