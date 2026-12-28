@@ -11,6 +11,7 @@ import {
   Presentation,
   RotateCcw,
   Upload,
+  X,
 } from "lucide-react";
 import { useState, type DragEvent, type FormEvent } from "react";
 import { PLAYGROUND_SAMPLES } from "../samples.js";
@@ -40,6 +41,8 @@ interface PreviewSidebarProps {
   onSelectAdapter: (adapterId: string) => void;
   /** 清空当前文件并恢复默认状态 */
   onClear: () => void;
+  /** 移动端关闭控制抽屉 */
+  onCloseDrawer?: () => void;
 }
 
 /** 根据适配器 ID 返回对应图标 */
@@ -82,6 +85,7 @@ export function PreviewSidebar({
   onSelectSample,
   onSelectAdapter,
   onClear,
+  onCloseDrawer,
 }: PreviewSidebarProps) {
   const [dragging, setDragging] = useState(false);
 
@@ -114,7 +118,7 @@ export function PreviewSidebar({
   }
 
   return (
-    <aside className="flex w-full shrink-0 flex-col border-t border-border bg-card lg:h-full lg:w-88 lg:border-t-0 lg:border-l xl:w-96">
+    <aside className="flex h-full w-full shrink-0 flex-col border-l border-border bg-card lg:w-88 xl:w-96">
       {/* 顶部标题区 */}
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3.5">
         <div className="min-w-0">
@@ -123,16 +127,28 @@ export function PreviewSidebar({
           </h1>
           <p className="text-xs text-muted-foreground">多格式文件预览工作台</p>
         </div>
-        {source && (
-          <button
-            type="button"
-            onClick={onClear}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-          >
-            <RotateCcw className="size-3.5" />
-            重置
-          </button>
-        )}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {source && (
+            <button
+              type="button"
+              onClick={onClear}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+            >
+              <RotateCcw className="size-3.5" />
+              重置
+            </button>
+          )}
+          {onCloseDrawer && (
+            <button
+              type="button"
+              aria-label="关闭控制抽屉"
+              onClick={onCloseDrawer}
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 可滚动控制区 */}
