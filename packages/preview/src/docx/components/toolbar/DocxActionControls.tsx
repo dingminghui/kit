@@ -1,4 +1,4 @@
-import { Download, Maximize, Minimize, Printer, Search } from "lucide-react";
+import { Download, Maximize, Minimize, Search } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 import { ToolbarButton } from "../../../components/ui/ToolbarButton.js";
 
@@ -6,7 +6,6 @@ export interface DocxActionControlsProps {
   container: RefObject<HTMLDivElement | null>;
   searchOpen: boolean;
   onToggleSearch: () => void;
-  onPrint: () => void;
   onDownload: () => void;
 }
 
@@ -14,7 +13,6 @@ export function DocxActionControls({
   container,
   searchOpen,
   onToggleSearch,
-  onPrint,
   onDownload,
 }: DocxActionControlsProps) {
   return (
@@ -25,9 +23,6 @@ export function DocxActionControls({
         onClick={onToggleSearch}
       >
         <Search />
-      </ToolbarButton>
-      <ToolbarButton label="打印" onClick={onPrint}>
-        <Printer />
       </ToolbarButton>
       <ToolbarButton label="下载原文件" onClick={onDownload}>
         <Download />
@@ -66,7 +61,11 @@ function DocxFullscreenButton({ container }: DocxFullscreenButtonProps) {
   if (typeof document === "undefined" || !document.fullscreenEnabled) return null;
 
   return (
-    <ToolbarButton label={fullscreen ? "退出全屏" : "进入全屏"} onClick={toggle}>
+    <ToolbarButton
+      label={fullscreen ? "退出全屏" : "进入全屏"}
+      className="hidden @lg:inline-flex"
+      onClick={toggle}
+    >
       {fullscreen ? <Minimize /> : <Maximize />}
     </ToolbarButton>
   );

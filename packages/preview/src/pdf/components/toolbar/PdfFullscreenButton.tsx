@@ -31,7 +31,11 @@ export function PdfFullscreenButton({ container }: PdfFullscreenButtonProps) {
   if (typeof document === "undefined" || !document.fullscreenEnabled) return null;
 
   return (
-    <ToolbarButton label={fullscreen ? "退出全屏" : "进入全屏"} onClick={toggle}>
+    <ToolbarButton
+      label={fullscreen ? "退出全屏" : "进入全屏"}
+      className="hidden @lg:inline-flex"
+      onClick={toggle}
+    >
       {fullscreen ? <Minimize /> : <Maximize />}
     </ToolbarButton>
   );

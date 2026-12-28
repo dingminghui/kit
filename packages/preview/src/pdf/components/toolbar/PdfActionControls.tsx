@@ -27,7 +27,7 @@ export function PdfActionControls({
       >
         <Search />
       </ToolbarButton>
-      <ToolbarButton label="顺时针旋转 90°" onClick={onRotate}>
+      <ToolbarButton label="顺时针旋转 90°" className="hidden @lg:inline-flex" onClick={onRotate}>
         <RotateCw />
       </ToolbarButton>
       <ToolbarButton label="下载 PDF" onClick={onDownload}>

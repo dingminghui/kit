@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { isDrawerContainer } from "../../components/ui/SidebarDrawer.js";
 import type { PreviewSource } from "../../types.js";
 import { usePdfSearch } from "../hooks/usePdfSearch.js";
 import { usePdfViewport } from "../hooks/usePdfViewport.js";
@@ -106,11 +107,16 @@ export function PdfViewer(props: PdfViewerProps) {
 
   const pages = viewMode === "single" ? [page] : Array.from({ length: numPages }, (_, i) => i + 1);
 
+  function handleSidebarNavigate(targetPage: number) {
+    navigate(targetPage);
+    if (isDrawerContainer(container)) setSidebarOpen(false);
+  }
+
   return (
     <div
       ref={container}
       tabIndex={-1}
-      className="flex min-h-0 flex-1 flex-col bg-background outline-none"
+      className="@container flex min-h-0 flex-1 flex-col bg-background outline-none"
       onKeyDown={(event) => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
           event.preventDefault();
@@ -149,16 +155,18 @@ export function PdfViewer(props: PdfViewerProps) {
 
       {searchOpen && <PdfSearchBar input={searchInput} search={search} onClose={closeSearch} />}
 
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         {sidebarOpen && (
           <PdfSidebar
+            container={container}
             pdf={pdf}
             page={page}
             rotation={rotation}
             estimate={estimate}
             tab={tab}
             onTab={setTab}
-            onNavigate={navigate}
+            onNavigate={handleSidebarNavigate}
+            onClose={() => setSidebarOpen(false)}
           />
         )}
         <PdfPageList

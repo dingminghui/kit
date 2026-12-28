@@ -20,7 +20,6 @@ export function DocxToolbar({
   onNavigate,
   onFit,
   onZoom,
-  onPrint,
   onDownload,
 }: DocxToolbarProps) {
   return (
@@ -50,7 +49,6 @@ export function DocxToolbar({
         container={container}
         searchOpen={searchOpen}
         onToggleSearch={onToggleSearch}
-        onPrint={onPrint}
         onDownload={onDownload}
       />
     </div>

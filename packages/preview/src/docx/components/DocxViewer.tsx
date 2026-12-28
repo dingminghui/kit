@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { isDrawerContainer } from "../../components/ui/SidebarDrawer.js";
 import type { PreviewSource } from "../../types.js";
 import { useDocxOutline } from "../hooks/useDocxOutline.js";
 import { useDocxSearch } from "../hooks/useDocxSearch.js";
 import { useDocxViewport } from "../hooks/useDocxViewport.js";
 import type { DocxLayout, DocxPreviewProps, DocxRenderOptions } from "../types.js";
-import { downloadDocx, printDocx } from "../utils/actions.js";
+import { downloadDocx } from "../utils/actions.js";
 import { DocxCanvas } from "./DocxCanvas.js";
 import { DocxSearchBar } from "./DocxSearchBar.js";
 import { DocxLoadingState } from "./DocxStatus.js";
@@ -71,11 +72,16 @@ export function DocxViewer(props: DocxViewerProps) {
     }
   }
 
+  function handleSidebarNavigate(target: HTMLElement) {
+    reveal(target);
+    if (isDrawerContainer(container)) setSidebarOpen(false);
+  }
+
   return (
     <div
       ref={container}
       tabIndex={-1}
-      className="relative flex min-h-0 flex-1 flex-col bg-background outline-none"
+      className="@container relative flex min-h-0 flex-1 flex-col bg-background outline-none"
       onKeyDown={(event) => {
         if (layout && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
           event.preventDefault();
@@ -103,12 +109,19 @@ export function DocxViewer(props: DocxViewerProps) {
           onFit={setFitMode}
           onZoom={onZoom}
           onDownload={() => downloadDocx(buffer, source, fileName)}
-          onPrint={() => void printDocx(layout.root)}
         />
       )}
       {searchOpen && <DocxSearchBar input={searchInput} search={search} onClose={closeSearch} />}
-      <div className="flex min-h-0 flex-1">
-        {layout && sidebarOpen && <DocxSidebar items={items} page={page} onNavigate={reveal} />}
+      <div className="relative flex min-h-0 flex-1">
+        {layout && sidebarOpen && (
+          <DocxSidebar
+            container={container}
+            items={items}
+            page={page}
+            onNavigate={handleSidebarNavigate}
+            onClose={() => setSidebarOpen(false)}
+          />
+        )}
         <DocxCanvas
           buffer={buffer}
           options={options}

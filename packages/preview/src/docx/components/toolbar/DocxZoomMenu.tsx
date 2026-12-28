@@ -125,6 +125,7 @@ export function DocxZoomMenu({
       <ToolbarButton
         label="缩小"
         disabled={scale <= minScale}
+        className="hidden @xl:inline-flex"
         onClick={() => onZoom(scale - scaleStep)}
       >
         <Minus />
@@ -156,6 +157,7 @@ export function DocxZoomMenu({
       <ToolbarButton
         label="放大"
         disabled={scale >= maxScale}
+        className="hidden @xl:inline-flex"
         onClick={() => onZoom(scale + scaleStep)}
       >
         <Plus />

@@ -34,6 +34,7 @@ export function PdfViewControls({
       <ToolbarButton
         label="缩小"
         disabled={scale <= minScale}
+        className="hidden @xl:inline-flex"
         onClick={() => onZoom(scale - scaleStep)}
       >
         <Minus />
@@ -48,14 +49,16 @@ export function PdfViewControls({
       <ToolbarButton
         label="放大"
         disabled={scale >= maxScale}
+        className="hidden @xl:inline-flex"
         onClick={() => onZoom(scale + scaleStep)}
       >
         <Plus />
       </ToolbarButton>
-      <span className="mx-1 h-5 w-px bg-border" />
+      <span className="mx-1 hidden h-5 w-px bg-border @xl:block" />
       <ToolbarButton
         label="连续滚动模式"
         active={viewMode === "continuous"}
+        className="hidden @xl:inline-flex"
         onClick={() => onViewMode("continuous")}
       >
         <Files />
@@ -63,6 +66,7 @@ export function PdfViewControls({
       <ToolbarButton
         label="单页浏览模式"
         active={viewMode === "single"}
+        className="hidden @xl:inline-flex"
         onClick={() => onViewMode("single")}
       >
         <File />

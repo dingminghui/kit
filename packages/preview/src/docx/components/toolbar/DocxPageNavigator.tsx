@@ -28,7 +28,12 @@ export function DocxPageNavigator({
       >
         <PanelLeft />
       </ToolbarButton>
-      <ToolbarButton label="上一页" disabled={page <= 1} onClick={() => onNavigate(page - 1)}>
+      <ToolbarButton
+        label="上一页"
+        disabled={page <= 1}
+        className="hidden @lg:inline-flex"
+        onClick={() => onNavigate(page - 1)}
+      >
         <ChevronLeft />
       </ToolbarButton>
       <input
@@ -50,6 +55,7 @@ export function DocxPageNavigator({
       <ToolbarButton
         label="下一页"
         disabled={page >= numPages}
+        className="hidden @lg:inline-flex"
         onClick={() => onNavigate(page + 1)}
       >
         <ChevronRight />
