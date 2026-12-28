@@ -30,13 +30,15 @@ vi.mock("../../../../pdf-viewer/src/PdfViewerContext", async () => {
   };
 });
 
-vi.mock("../../../../pdf-viewer/src/components/RegionCaptureOverlay/useRegionCaptureOverlayState", () => ({
-  useRegionCaptureOverlayState: mockState.useRegionCaptureOverlayState,
-}));
-
-const { RegionCaptureOverlay } = await import(
-  "../../../../pdf-viewer/src/components/RegionCaptureOverlay"
+vi.mock(
+  "../../../../pdf-viewer/src/components/RegionCaptureOverlay/useRegionCaptureOverlayState",
+  () => ({
+    useRegionCaptureOverlayState: mockState.useRegionCaptureOverlayState,
+  }),
 );
+
+const { RegionCaptureOverlay } =
+  await import("../../../../pdf-viewer/src/components/RegionCaptureOverlay");
 
 describe("RegionCaptureOverlay", () => {
   beforeEach(() => {

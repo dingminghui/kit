@@ -6,10 +6,7 @@ export interface RegionCaptureOverlayMaskProps {
   maskRect: MaskRect | null;
 }
 
-export function RegionCaptureOverlayMask({
-  mediaSize,
-  maskRect,
-}: RegionCaptureOverlayMaskProps) {
+export function RegionCaptureOverlayMask({ mediaSize, maskRect }: RegionCaptureOverlayMaskProps) {
   return (
     <svg
       className="region-capture-overlay-mask"
@@ -20,7 +17,13 @@ export function RegionCaptureOverlayMask({
         <mask id="region-capture-mask">
           <rect width="100%" height="100%" fill="white" />
           {maskRect ? (
-            <rect x={maskRect.x} y={maskRect.y} width={maskRect.w} height={maskRect.h} fill="black" />
+            <rect
+              x={maskRect.x}
+              y={maskRect.y}
+              width={maskRect.w}
+              height={maskRect.h}
+              fill="black"
+            />
           ) : null}
         </mask>
       </defs>

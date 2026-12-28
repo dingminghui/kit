@@ -1,5 +1,6 @@
 import type { CSSProperties, HTMLAttributes } from "react";
 
+import actionArrowUpSvg from "./svg/action-arrow-up.svg?raw";
 import actionCopySvg from "./svg/action-copy.svg?raw";
 import actionDislikeSolidSvg from "./svg/action-dislike-solid.svg?raw";
 import actionDislikeSvg from "./svg/action-dislike.svg?raw";
@@ -7,7 +8,6 @@ import actionLikeSolidSvg from "./svg/action-like-solid.svg?raw";
 import actionLikeSvg from "./svg/action-like.svg?raw";
 import actionRegenerateSvg from "./svg/action-regenerate.svg?raw";
 import actionRetrySvg from "./svg/action-retry.svg?raw";
-import actionArrowUpSvg from "./svg/action-arrow-up.svg?raw";
 import actionStopSvg from "./svg/action-stop.svg?raw";
 import chatAssistantSvg from "./svg/chat-assistant.svg?raw";
 import chatUserSvg from "./svg/chat-user.svg?raw";

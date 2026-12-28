@@ -26,7 +26,9 @@ function buildTextSelectionPayload({
   };
 }
 
-export function useTextSelection({ textSelection }: UseTextSelectionParams): UseTextSelectionReturn {
+export function useTextSelection({
+  textSelection,
+}: UseTextSelectionParams): UseTextSelectionReturn {
   const textSelectionEnabled = textSelection !== undefined;
   const copyToClipboard = textSelection?.copyToClipboard ?? true;
   const onCopy = textSelection?.onCopy;

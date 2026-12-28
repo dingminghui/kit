@@ -6,7 +6,7 @@ const mockState = vi.hoisted(() => {
 
   const createPluginInstance = (name: string) => ({
     name,
-    id: `${name}-${sequence += 1}`,
+    id: `${name}-${(sequence += 1)}`,
   });
 
   return {
@@ -58,7 +58,8 @@ vi.mock("../../../../pdf-viewer/src/plugins/regionCapturePlugin", () => ({
   regionCapturePlugin: mockState.regionCapturePlugin,
 }));
 
-const { usePdfViewerPlugins } = await import("../../../../pdf-viewer/src/hooks/usePdfViewerPlugins");
+const { usePdfViewerPlugins } =
+  await import("../../../../pdf-viewer/src/hooks/usePdfViewerPlugins");
 
 describe("usePdfViewerPlugins", () => {
   it("在无关 rerender 时复用第三方插件实例", () => {

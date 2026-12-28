@@ -10,8 +10,8 @@ export interface UseZoomLevelResult {
 }
 
 export function useZoomLevel(defaultScale?: number | SpecialZoomLevel): UseZoomLevelResult {
-  const [selectedLevel, setSelectedLevel] = useState<SpecialZoomLevel | "">(
-    () => (isSpecialZoomLevel(defaultScale) ? defaultScale : ""),
+  const [selectedLevel, setSelectedLevel] = useState<SpecialZoomLevel | "">(() =>
+    isSpecialZoomLevel(defaultScale) ? defaultScale : "",
   );
 
   const clearSelectedLevel = useCallback(() => setSelectedLevel(""), []);

@@ -5,7 +5,7 @@ pnpm workspace monorepo: **React UI components**, **CLI** (`kit`), **copy-in mod
 ## Packages
 
 | Package | Name | Role |
-|--------|------|------|
+| --- | --- | --- |
 | CLI | `@kit/cli` | `kit` binary: `list`, `create`, `add` |
 | Scaffold | `@kit/create` | `kit create` — new Vite + React + TypeScript app |
 | UI | `@kit/components` | Published components (`Button`, …), Tailwind, Storybook |
@@ -25,7 +25,7 @@ packages/
 
 ## Prerequisites
 
-- Node ≥ 18  
+- Node ≥ 18
 - pnpm ≥ 8 (`packageManager` pinned in root `package.json`)
 
 ## Setup

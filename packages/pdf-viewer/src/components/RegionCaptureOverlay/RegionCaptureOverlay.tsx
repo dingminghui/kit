@@ -9,8 +9,8 @@ import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { useOverlayPortal } from "../../hooks/useOverlayPortal";
 import { useThemeColor } from "../../PdfViewerContext";
 import { hexToRgba } from "../../utils/hexToRgba";
-import "./RegionCaptureOverlay.css";
 import { RegionCaptureCropStage } from "./RegionCaptureCropStage";
+import "./RegionCaptureOverlay.css";
 import { RegionCaptureOverlayMask } from "./RegionCaptureOverlayMask";
 import { resolveMaskRect } from "./resolveMaskRect";
 import { useRegionCaptureOverlayState } from "./useRegionCaptureOverlayState";
@@ -43,12 +43,11 @@ export function RegionCaptureOverlay({
     setCommittedCrop,
     handleCopy,
     handleQuote,
-  } =
-    useRegionCaptureOverlayState({
-      mediaSize,
-      onCopy,
-      ...(onQuote ? { onQuote } : {}),
-    });
+  } = useRegionCaptureOverlayState({
+    mediaSize,
+    onCopy,
+    ...(onQuote ? { onQuote } : {}),
+  });
 
   const handleCropComplete = useCallback(
     (nextCrop: PixelCrop) => {
@@ -71,10 +70,7 @@ export function RegionCaptureOverlay({
     [themeColor],
   );
 
-  const maskRect = useMemo(
-    () => resolveMaskRect(visibleCrop, mediaSize),
-    [mediaSize, visibleCrop],
-  );
+  const maskRect = useMemo(() => resolveMaskRect(visibleCrop, mediaSize), [mediaSize, visibleCrop]);
 
   if (!portalReady || !portalTarget) return null;
 

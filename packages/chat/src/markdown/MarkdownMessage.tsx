@@ -229,7 +229,12 @@ type MarkdownBodyProps = {
   inlineStreamingCaret: boolean;
 };
 
-function MarkdownBody({ content, citations, onSourceClick, inlineStreamingCaret }: MarkdownBodyProps) {
+function MarkdownBody({
+  content,
+  citations,
+  onSourceClick,
+  inlineStreamingCaret,
+}: MarkdownBodyProps) {
   const components = useMemo(
     () => createMarkdownComponents(citations, onSourceClick),
     [citations, onSourceClick],

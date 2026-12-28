@@ -20,8 +20,8 @@ import "./styles/textSelection.css";
 
 import { PdfViewerBody } from "./components/PdfViewerBody";
 import { PdfViewerControlsBar } from "./components/PdfViewerHeader/PdfViewerControlsBar";
-import { usePdfViewerConfig } from "./hooks/usePdfViewerConfig";
 import { useHighlightNavigation } from "./hooks/useHighlightNavigation";
+import { usePdfViewerConfig } from "./hooks/usePdfViewerConfig";
 import { usePdfViewerPlugins } from "./hooks/usePdfViewerPlugins";
 import { useRegionCapture } from "./hooks/useRegionCapture";
 import { useSidebarState } from "./hooks/useSidebarState";

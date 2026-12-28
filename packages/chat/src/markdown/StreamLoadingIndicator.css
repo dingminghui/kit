@@ -25,11 +25,11 @@
   width: 20%;
   height: 20%;
   border-radius: 999px;
-  background: currentColor;
+  background: currentcolor;
   transform: scale(0);
   opacity: 0.5;
   animation: kit-chat-markdown-dot-pulse calc(var(--uib-speed) * 1.111) ease-in-out infinite;
-  box-shadow: 0 0 12px color-mix(in srgb, currentColor 24%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, currentcolor 24%, transparent);
 }
 
 .kit-chat-markdown__dot-spinner-dot:nth-child(2) {

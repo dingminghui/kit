@@ -12,9 +12,8 @@ interface Crop {
 
 type PixelCrop = Crop;
 
-const { useRegionCaptureOverlayState } = await import(
-  "../../../../pdf-viewer/src/components/RegionCaptureOverlay/useRegionCaptureOverlayState"
-);
+const { useRegionCaptureOverlayState } =
+  await import("../../../../pdf-viewer/src/components/RegionCaptureOverlay/useRegionCaptureOverlayState");
 
 const DRAFT_CROP: Crop = {
   unit: "px",

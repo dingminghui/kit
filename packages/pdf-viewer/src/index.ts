@@ -10,12 +10,12 @@ export type { PdfViewerContextValue } from "./PdfViewerContext";
 export type {
   PdfHighlightItem,
   PdfHighlightPosition,
+  PdfRegionSelectionPayload,
+  PdfTextSelectionPayload,
   PdfViewerControls,
   PdfViewerHighlighting,
   PdfViewerRegionCaptureOptions,
   PdfViewerSelection,
   PdfViewerTextSelectionOptions,
   PdfViewerThumbnailControls,
-  PdfTextSelectionPayload,
-  PdfRegionSelectionPayload,
 } from "./types";
