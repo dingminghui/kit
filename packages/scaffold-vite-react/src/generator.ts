@@ -176,6 +176,8 @@ function generatePackageJson(
 ): Record<string, unknown> {
   const scripts = {
     dev: "vite --open --mode develop",
+    "build:develop": "vite build --mode develop",
+    "build:uat": "vite build --mode uat",
     build: "vite build --mode production",
     preview: "vite preview",
     test: "vitest",
@@ -202,10 +204,17 @@ function generatePackageJson(
     dependencies: {
       "@tanstack/react-query": versions["@tanstack/react-query"],
       "@tanstack/react-query-devtools": versions["@tanstack/react-query-devtools"],
+      "class-variance-authority": versions["class-variance-authority"],
+      clsx: versions.clsx,
+      "lucide-react": versions["lucide-react"],
+      "radix-ui": versions["radix-ui"],
       react: versions.react,
       "react-dom": versions["react-dom"],
       "react-error-boundary": versions["react-error-boundary"],
       "react-router": versions["react-router"],
+      "tailwind-merge": versions["tailwind-merge"],
+      "tw-animate-css": versions["tw-animate-css"],
+      zustand: versions.zustand,
     },
     devDependencies: {
       "@eslint/js": versions["@eslint/js"],
@@ -227,6 +236,7 @@ function generatePackageJson(
       prettier: versions.prettier,
       "prettier-plugin-organize-imports": versions["prettier-plugin-organize-imports"],
       "prettier-plugin-tailwindcss": versions["prettier-plugin-tailwindcss"],
+      shadcn: versions.shadcn,
       stylelint: versions["stylelint"],
       "stylelint-config-standard": versions["stylelint-config-standard"],
       tailwindcss: versions.tailwindcss,

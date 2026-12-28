@@ -8,9 +8,10 @@
 - React 19
 - TypeScript 5
 - Tailwind CSS v4
+- shadcn/ui（Radix UI，`radix-nova` 风格）与 Lucide 图标
 - ESLint 9 + Prettier 3 + Stylelint 16
 - Vitest + Testing Library
-- TanStack Query
+- Zustand 管理共享客户端状态，TanStack Query 管理服务端数据
 - React Router v7
 
 ## 开发
@@ -19,20 +20,28 @@
 # 安装依赖
 pnpm install
 
-# 开发环境启动（读取 .env.develop）
+# 启动开发服务
 pnpm dev
 
-# 正式环境打包（读取 .env.production）
-pnpm build
-
-# 预览
+# 预览最近一次构建
 pnpm preview
 ```
 
-## 环境变量
+## 环境变量与构建
 
-- `.env.develop`：开发环境变量
-- `.env.production`：正式环境变量
+| 环境     | 配置文件          | 命令                                       |
+| -------- | ----------------- | ------------------------------------------ |
+| 开发     | `.env.develop`    | `pnpm dev` 启动，`pnpm build:develop` 打包 |
+| 用户验收 | `.env.uat`        | `pnpm build:uat`                           |
+| 生产     | `.env.production` | `pnpm build`                               |
+
+在对应文件中将 `VITE_BASE_URL` 设为实际 API 地址。应用通过 `import.meta.env.VITE_BASE_URL` 读取，类型声明在 `src/vite-env.d.ts`。切换环境后需重新构建。
+
+## 组件与主题
+
+运行 `pnpm exec shadcn add button` 可按需添加组件到 `src/components/ui`。别名配置在 `components.json` 中。使用 `src/libs/utils.ts` 导出的 `cn` 合并 Tailwind 类名，例如 `import { cn } from "@/libs/utils"`。
+
+主题变量定义在 `src/global.css` 中。给 `<html>` 添加 `dark` 类即可启用深色主题。
 
 ## 测试
 

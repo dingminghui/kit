@@ -4,8 +4,8 @@ export function About() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-6">
       <h1 className="text-4xl font-bold">关于</h1>
-      <p className="text-lg text-gray-600">基于 Vite + React 19 + TypeScript 5 构建</p>
-      <Link className="rounded-md bg-gray-200 px-4 py-2 text-gray-900 hover:bg-gray-300" to="/">
+      <p className="text-muted-foreground">基于 Vite + React 19 + TypeScript 5 构建</p>
+      <Link className="underline underline-offset-4 hover:no-underline" to="/">
         返回首页
       </Link>
     </div>
