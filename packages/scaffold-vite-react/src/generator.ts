@@ -41,7 +41,7 @@ export async function generateProject(options: ProjectOptions): Promise<void> {
     spinner.start("生成 package.json...");
     const packageJson = generatePackageJson(options, versions);
     await fs.writeJson(path.join(targetDir, "package.json"), packageJson, {
-      spaces: "\t",
+      spaces: 2,
     });
     spinner.succeed("package.json 生成完成");
 
@@ -121,7 +121,7 @@ async function copyBaseTemplate(
   await fs.copy(baseDir, targetDir);
 
   // 处理模板文件
-  const templateFiles = ["index.html.template", "README.md.template"];
+  const templateFiles = ["index.html.template", "README.md.template", "AGENTS.md.template"];
   await Promise.all(
     templateFiles.map(async (file) => {
       const filePath = path.join(targetDir, file);
@@ -188,7 +188,8 @@ function generatePackageJson(
     lint: "pnpm run lint:tsc && pnpm run lint:eslint && pnpm run lint:style",
     "lint:fix": "pnpm run lint:eslint:fix && pnpm run lint:style:fix",
     format: "prettier --write .",
-    validate: "pnpm run lint && pnpm run test:ci",
+    "format:check": "prettier --check .",
+    validate: "pnpm run lint && pnpm run format:check && pnpm run test:ci",
   };
 
   return {

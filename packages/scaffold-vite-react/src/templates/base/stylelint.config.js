@@ -8,6 +8,26 @@ export default {
     "**/storybook-static/**",
   ],
   rules: {
+    "at-rule-no-unknown": [
+      true,
+      {
+        ignoreAtRules: [
+          "custom-variant",
+          "theme",
+          "utility",
+          "variant",
+          "source",
+          "reference",
+          "plugin",
+        ],
+      },
+    ],
+    "lightness-notation": "number",
+    "hue-degree-notation": "number",
+    "value-keyword-case": [
+      "lower",
+      { ignoreProperties: ["--font-sans", "--font-serif", "--font-mono"] },
+    ],
     "import-notation": "string",
     "alpha-value-notation": null,
     "color-function-alias-notation": null,

@@ -8,10 +8,10 @@
 - React 19
 - TypeScript 5
 - Tailwind CSS v4
-- Biome V2
+- ESLint 9 + Prettier 3 + Stylelint 16
 - Vitest + Testing Library
-- React Query
-- React Router
+- TanStack Query
+- React Router v7
 
 ## 开发
 
@@ -54,9 +54,16 @@ pnpm test:ci
 # TypeScript + ESLint + Stylelint
 pnpm lint
 
+# 检查格式（不修改文件）
+pnpm format:check
+
 # 代码格式化
 pnpm format
 
-# 完整校验
+# 静态检查、格式检查和测试
 pnpm validate
 ```
+
+## AI 协作
+
+项目根目录的 `AGENTS.md` 记录了前端开发约定、提交授权和交付前检查要求。该文件默认由 `.gitignore` 忽略，仅在本地生效。

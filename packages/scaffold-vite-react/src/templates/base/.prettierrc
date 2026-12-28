@@ -12,5 +12,6 @@
   "bracketSpacing": true,
   "printWidth": 100,
   "requirePragma": false,
-  "plugins": ["prettier-plugin-tailwindcss", "prettier-plugin-organize-imports"]
+  "plugins": ["prettier-plugin-organize-imports", "prettier-plugin-tailwindcss"],
+  "tailwindStylesheet": "./src/global.css"
 }

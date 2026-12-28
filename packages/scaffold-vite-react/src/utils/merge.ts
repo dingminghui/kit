@@ -54,5 +54,5 @@ export async function mergePackageJsonExtras(
     pkg.scripts = scripts;
   }
 
-  await fs.writeJson(packageJsonPath, pkg, { spaces: "\t" });
+  await fs.writeJson(packageJsonPath, pkg, { spaces: 2 });
 }

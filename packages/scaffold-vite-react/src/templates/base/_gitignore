@@ -25,3 +25,10 @@ build
 *.swp
 *.swo
 *~
+
+# AI
+AGENTS.md
+CLAUDE.md
+.cursor/
+.cursorrules
+.codex/
