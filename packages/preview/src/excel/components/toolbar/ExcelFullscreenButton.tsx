@@ -1,0 +1,38 @@
+import { Maximize, Minimize } from "lucide-react";
+import { useEffect, useState, type RefObject } from "react";
+import { ToolbarButton } from "../../../components/ui/ToolbarButton.js";
+
+export interface ExcelFullscreenButtonProps {
+  container: RefObject<HTMLDivElement | null>;
+}
+
+export function ExcelFullscreenButton({ container }: ExcelFullscreenButtonProps) {
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    const update = () => setFullscreen(document.fullscreenElement === container.current);
+    update();
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, [container]);
+
+  async function toggle() {
+    try {
+      if (fullscreen) {
+        await document.exitFullscreen();
+      } else {
+        await container.current?.requestFullscreen();
+      }
+    } catch {
+      // 宿主页面或 iframe 策略可能禁止全屏，静默忽略。
+    }
+  }
+
+  if (typeof document === "undefined" || !document.fullscreenEnabled) return null;
+
+  return (
+    <ToolbarButton label={fullscreen ? "退出全屏" : "进入全屏"} onClick={toggle}>
+      {fullscreen ? <Minimize /> : <Maximize />}
+    </ToolbarButton>
+  );
+}
