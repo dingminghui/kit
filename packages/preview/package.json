@@ -66,6 +66,7 @@
   },
   "license": "ISC",
   "dependencies": {
+    "docx-preview": "^0.4.1",
     "pdfjs-dist": "6.5.438",
     "react-pdf": "^11.1.0"
   }

@@ -1,12 +1,3 @@
-import type { PreviewAdapter } from "../types.js";
-import { DocxPreview } from "./DocxPreview.js";
-
-export { DocxPreview } from "./DocxPreview.js";
-
-export const docxAdapter: PreviewAdapter = {
-  id: "docx",
-  label: "Word (.docx)",
-  extensions: ["docx"],
-  mimeTypes: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
-  component: DocxPreview,
-};
+export { docxAdapter } from "./adapter.js";
+export { DocxPreview } from "./components/DocxPreview.js";
+export type { DocxFitMode, DocxOutlineItem, DocxPreviewProps, DocxSearchState } from "./types.js";

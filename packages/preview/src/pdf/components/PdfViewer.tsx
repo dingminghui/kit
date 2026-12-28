@@ -28,7 +28,7 @@ export function PdfViewer(props: PdfViewerProps) {
     overscan,
     navigateRef,
     defaultViewMode = "continuous",
-    defaultFitMode = "fit-width",
+    defaultFitMode = "auto",
     defaultScale = 1,
     minScale = 0.25,
     maxScale = 3,
