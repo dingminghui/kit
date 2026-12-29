@@ -9,6 +9,14 @@ const currentDir = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   root: path.resolve(currentDir, "playground"),
   plugins: [react(), tailwindcss()],
+  server: {
+    host: true,
+    port: 5173,
+  },
+  preview: {
+    host: true,
+    port: 5173,
+  },
   resolve: {
     alias: {
       "@kit/preview/pdf": path.resolve(currentDir, "src/pdf/index.ts"),
