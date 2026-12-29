@@ -13,6 +13,11 @@ interface InlineProps {
   onExit: () => void;
 }
 
+const inlineEditorCss =
+  "[data-pptx-inline] .ProseMirror > :first-child { margin-top: 0 !important; }" +
+  "[data-pptx-inline] .ProseMirror > :last-child { margin-bottom: 0 !important; }" +
+  "[data-pptx-inline] .ProseMirror p:empty { min-height: 1em; min-block-size: 1lh; }";
+
 export function PptxInlineTextEditor({ element, scale, attach, onExit }: InlineProps) {
   const { uid, content, left, top, width, height, rotate } = element;
   const options = useMemo(() => textOptions(content, element.wrap), [content, element.wrap]);
@@ -47,6 +52,7 @@ export function PptxInlineTextEditor({ element, scale, attach, onExit }: InlineP
         onExit();
       }}
     >
+      <style>{inlineEditorCss}</style>
       <div
         style={{
           pointerEvents: "auto",

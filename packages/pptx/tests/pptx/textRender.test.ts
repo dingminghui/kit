@@ -1,3 +1,4 @@
+import { Editor, getSchema } from "@tiptap/react";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Shape, Text } from "pptxtojson";
@@ -7,6 +8,11 @@ import { PptxElementRenderer } from "../../src/components/slide/PptxElementRende
 import { imageClipPath } from "../../src/components/slide/PptxImageElement.js";
 import { isValidSvgPath } from "../../src/components/slide/PptxShapeElement.js";
 import { PptxTextElement } from "../../src/components/slide/PptxTextElement.js";
+import {
+  formattedContent,
+  restoreEditorLineHeight,
+  textOptions,
+} from "../../src/utils/richText.js";
 import {
   adjustUnitlessLineHeight,
   detectNoWrapAlign,
@@ -74,6 +80,55 @@ test("isSafeCssGradient 与 isValidSvgPath 过滤不安全渐变与无效路径"
   assert.equal(imageClipPath("rect"), undefined);
   assert.equal(imageClipPath(undefined), undefined);
 });
+
+test("TipTap schema 保留上下标与扩展行内样式，restoreEditorLineHeight 无损还原行距", () => {
+  const schema = getSchema(textOptions("").extensions);
+  assert.ok(schema.marks.pptxSubscript);
+  assert.ok(schema.marks.pptxSuperscript);
+  assert.ok(schema.marks.textStyle.spec.attrs?.verticalAlign);
+  assert.ok(schema.marks.textStyle.spec.attrs?.letterSpacing);
+  assert.ok(schema.marks.textStyle.spec.attrs?.textShadow);
+  assert.ok(schema.marks.textStyle.spec.attrs?.textGradient);
+  assert.ok(schema.nodes.paragraph.spec.attrs?.rawLineHeight);
+
+  assert.equal(
+    restoreEditorLineHeight(
+      '<p data-pptx-lh="1" style="margin-top: 0; line-height: 1.2;">正文</p>',
+    ),
+    '<p style="margin-top: 0; line-height: 1;">正文</p>',
+  );
+  assert.equal(
+    restoreEditorLineHeight('<p style="line-height: 1.5;">原样保留</p>'),
+    '<p style="line-height: 1.5;">原样保留</p>',
+  );
+});
+
+test(
+  "TipTap 编辑态同步百分比行距并保留上下标和字间距，写回时无损还原",
+  { skip: typeof document === "undefined" },
+  () => {
+    const input =
+      '<p style="line-height: 1;"><span style="letter-spacing: 1px;">癫痫</span><span style="vertical-align: sub; font-size: 10pt;">[1]</span><sup>[2]</sup></p>';
+    const editor = new Editor(textOptions(input));
+    try {
+      const editingHtml = editor.getHTML();
+      assert.match(editingHtml, /data-pptx-lh="1"/);
+      assert.match(editingHtml, /line-height:\s*1\.2/);
+      assert.match(editingHtml, /vertical-align:\s*sub/);
+      assert.match(editingHtml, /letter-spacing:\s*1px/);
+      assert.match(editingHtml, /<sup>\[2\]<\/sup>/);
+
+      const saved = formattedContent(editor);
+      assert.doesNotMatch(saved, /data-pptx-lh/);
+      assert.match(saved, /line-height:\s*1\b/);
+      assert.match(saved, /vertical-align:\s*sub/);
+      assert.match(saved, /letter-spacing:\s*1px/);
+      assert.match(saved, /<sup>\[2\]<\/sup>/);
+    } finally {
+      editor.destroy();
+    }
+  },
+);
 
 test(
   "sanitizeHtml 仅在渲染选项下换算无单位行距并放大长度单位，默认模式保持原值",
