@@ -13,7 +13,8 @@ export function usePptxSearch(
   const keyword = query.trim();
   const matches = useMemo(() => findMatches(slideTexts, keyword), [slideTexts, keyword]);
   const count = matches.length;
-  const active = matches[selection.index];
+  const activeIndex = Math.max(0, Math.min(selection.index, count - 1));
+  const active = matches[activeIndex];
   const mountedSlide = viewMode === "single" ? slide : 0;
   const highlights = useRef<HTMLElement[][]>([]);
   const pending = useRef(false);
@@ -31,7 +32,7 @@ export function usePptxSearch(
 
   useLayoutEffect(() => {
     if (!active) return;
-    const marks = highlights.current[selection.index] ?? [];
+    const marks = highlights.current[activeIndex] ?? [];
     for (const mark of marks) mark.dataset.active = "true";
     if (pending.current) {
       // 单页模式先切页，目标页挂载后再定位到具体文字。
@@ -41,7 +42,7 @@ export function usePptxSearch(
     return () => {
       for (const mark of marks) delete mark.dataset.active;
     };
-  }, [active, selection, navigate, mountedSlide]);
+  }, [active, activeIndex, selection, navigate, mountedSlide]);
 
   function changeQuery(value: string) {
     setQuery(value);
@@ -52,16 +53,16 @@ export function usePptxSearch(
   function move(step: number) {
     if (!count) return;
     pending.current = true;
-    setSelection((prev) => ({ index: (prev.index + step + count) % count }));
+    setSelection({ index: (activeIndex + step + count) % count });
   }
   let status = "";
-  if (count) status = `${selection.index + 1} / ${count}`;
+  if (count) status = `${activeIndex + 1} / ${count}`;
   else if (keyword) status = "无匹配";
   return {
     query,
     matches,
     count,
-    activeMatchIndex: selection.index,
+    activeMatchIndex: activeIndex,
     status,
     changeQuery,
     goToPrevMatch: () => move(-1),

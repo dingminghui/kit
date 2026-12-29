@@ -3,6 +3,7 @@ import { docxAdapter } from "@kit/preview/docx";
 import { excelAdapter } from "@kit/preview/excel";
 import { imageAdapter } from "@kit/preview/image";
 import { pdfAdapter } from "@kit/preview/pdf";
+import type { PptxPreviewProps } from "@kit/preview/pptx";
 import { pptxAdapter } from "@kit/preview/pptx";
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -28,6 +29,8 @@ export function App() {
   const [manualAdapterId, setManualAdapterId] = useState<string | undefined>(pdfAdapter.id);
   const [source, setSource] = useState<File | string>();
   const [urlInput, setUrlInput] = useState("");
+  const [editable, setEditable] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
@@ -47,6 +50,12 @@ export function App() {
     mimeType,
     activeAdapterId: manualAdapterId,
   });
+
+  const pptxActive = resolvedAdapter?.id === pptxAdapter.id;
+  const pptxProps = { editable, onDirtyChange: setDirty } satisfies PptxPreviewProps;
+  useEffect(() => {
+    setDirty(false);
+  }, [source, pptxActive, editable]);
 
   function handleSubmitUrl(nextUrl: string) {
     setSource(nextUrl);
@@ -112,6 +121,7 @@ export function App() {
       <main className="flex min-h-0 min-w-0 flex-1 flex-col p-2 sm:p-3 lg:p-4">
         <FilePreview
           activeAdapterId={manualAdapterId}
+          rendererProps={pptxActive ? pptxProps : undefined}
           adapters={adapters}
           fileName={fileName}
           mimeType={mimeType}
@@ -141,6 +151,9 @@ export function App() {
           fileName={fileName}
           manualAdapterId={manualAdapterId}
           resolvedAdapter={resolvedAdapter}
+          editable={editable}
+          dirty={dirty}
+          onEditableChange={setEditable}
           source={source}
           urlInput={urlInput}
           onClear={handleClear}

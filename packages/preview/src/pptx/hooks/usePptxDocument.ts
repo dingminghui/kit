@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { PreviewSource } from "../../types.js";
 import type { PptxPresentation, PptxPreviewProps } from "../types.js";
+import { AssetRegistry } from "../utils/normalize.js";
 import { parsePptx, releasePptxResources } from "../utils/parse.js";
 import { readPptxSource } from "../utils/source.js";
 
 interface DocumentState {
+  assets?: AssetRegistry;
   buffer?: ArrayBuffer;
   presentation?: PptxPresentation;
   error?: Error;
@@ -28,8 +30,9 @@ export function usePptxDocument({
   useLayoutEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    let presentation: PptxPresentation | undefined;
+    let assets: AssetRegistry | undefined;
     async function load() {
+      let presentation: PptxPresentation;
       let buffer: ArrayBuffer;
       try {
         buffer = await readPptxSource(
@@ -50,6 +53,7 @@ export function usePptxDocument({
           releasePptxResources(presentation);
           return;
         }
+        assets = new AssetRegistry(presentation);
         if (!presentation.slides.length) throw new Error("演示文稿中没有可预览的幻灯片");
       } catch (reason) {
         if (signal.aborted) return;
@@ -58,13 +62,13 @@ export function usePptxDocument({
         callbacks.current.onLoadError?.(error);
         return;
       }
-      setState({ presentation, buffer, progress: 1 });
+      setState({ assets, presentation, buffer, progress: 1 });
       callbacks.current.onLoadSuccess?.({ numSlides: presentation.slides.length });
     }
     void load();
     return () => {
       controller.abort();
-      if (presentation) releasePptxResources(presentation);
+      assets?.dispose();
     };
   }, [source, headers, withCredentials]);
   return state;

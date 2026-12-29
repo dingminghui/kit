@@ -1,6 +1,7 @@
-import { Download, Search } from "lucide-react";
+import { Download, LoaderCircle, Search } from "lucide-react";
 import type { RefObject } from "react";
 import { ToolbarButton } from "../../../components/ui/ToolbarButton.js";
+import { usePptxWorkspace } from "../editor/PptxEditorProvider.js";
 import { PptxFullscreenButton } from "./PptxFullscreenButton.js";
 
 export interface PptxActionControlsProps {
@@ -16,6 +17,8 @@ export function PptxActionControls({
   onToggleSearch,
   onDownload,
 }: PptxActionControlsProps) {
+  const exporting = usePptxWorkspace()?.exporting;
+  const label = exporting ? "导出 PPTX" : "下载 PPTX";
   return (
     <div className="flex items-center gap-0.5 px-1">
       <ToolbarButton
@@ -25,8 +28,12 @@ export function PptxActionControls({
       >
         <Search />
       </ToolbarButton>
-      <ToolbarButton label="下载 PPTX" onClick={onDownload}>
-        <Download />
+      <ToolbarButton
+        label={exporting?.busy ? "正在导出 PPTX" : label}
+        disabled={exporting?.busy}
+        onClick={exporting?.start ?? onDownload}
+      >
+        {exporting?.busy ? <LoaderCircle className="animate-spin" /> : <Download />}
       </ToolbarButton>
       <PptxFullscreenButton container={container} />
     </div>

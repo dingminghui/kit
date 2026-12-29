@@ -1,7 +1,7 @@
 import type { PreviewSource } from "../../types.js";
 import { pptxBlob } from "./source.js";
 
-function resolveDownloadName(source: PreviewSource, fileName?: string) {
+export function resolveDownloadName(source: PreviewSource, fileName?: string) {
   if (fileName) return fileName;
   if (source instanceof File && source.name) return source.name;
   if (typeof source === "string" && !/^(blob|data):/i.test(source)) {
@@ -16,15 +16,20 @@ function resolveDownloadName(source: PreviewSource, fileName?: string) {
 }
 
 export function downloadPptx(buffer: ArrayBuffer, source: PreviewSource, fileName?: string) {
+  downloadBlob(pptxBlob(buffer), resolveDownloadName(source, fileName), source);
+}
+
+export function downloadBlob(blob: Blob, name: string, source?: PreviewSource) {
   const link = document.createElement("a");
-  link.download = resolveDownloadName(source, fileName);
+  link.download = name;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   try {
-    const url = URL.createObjectURL(pptxBlob(buffer));
+    const url = URL.createObjectURL(blob);
     link.href = url;
     window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-  } catch {
+  } catch (error) {
+    if (!source) throw error;
     if (typeof source !== "string") return;
     const url = new URL(source, document.baseURI);
     if (!["https:", "http:"].includes(url.protocol)) return;

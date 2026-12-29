@@ -24,5 +24,6 @@ export interface FilePreviewProps {
   mimeType?: string;
   adapters?: readonly PreviewAdapter[];
   activeAdapterId?: string;
+  rendererProps?: Record<string, unknown>;
   className?: string;
 }

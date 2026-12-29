@@ -1,4 +1,5 @@
-import type { Element } from "pptxtojson";
+import { memo } from "react";
+import type { PptxElement as Element } from "../../types.js";
 import { safeLink } from "../../utils/sanitize.js";
 import { PptxChartElement } from "./PptxChartElement.js";
 import { PptxImageElement } from "./PptxImageElement.js";
@@ -7,33 +8,43 @@ import { PptxShapeElement } from "./PptxShapeElement.js";
 import { PptxTableElement } from "./PptxTableElement.js";
 import { PptxTextElement } from "./PptxTextElement.js";
 
+function uidOf(element: Element) {
+  if ("uid" in element && typeof element.uid === "string") return element.uid;
+}
+
 interface ElementProps {
+  editingId?: string | null;
   element: Element;
   themeColors: string[];
 }
 
 export function ElementList({
   elements,
+  editingId,
   themeColors,
 }: {
   elements: Element[];
+  editingId?: string | null;
   themeColors: string[];
 }) {
   return [...elements]
     .sort((a, b) => a.order - b.order)
     .map((element, index) => (
       <PptxElementRenderer
-        key={`${element.id}-${index}`}
+        editingId={editingId}
+        key={uidOf(element) ?? `${element.id}-${index}`}
         element={element}
         themeColors={themeColors}
       />
     ));
 }
 
-function ElementContent({ element, themeColors }: ElementProps) {
+function ElementContent({ element, themeColors, editingId }: ElementProps) {
   switch (element.type) {
     case "group":
-      return <ElementList elements={element.elements} themeColors={themeColors} />;
+      return (
+        <ElementList editingId={editingId} elements={element.elements} themeColors={themeColors} />
+      );
     case "shape":
       return <PptxShapeElement element={element} />;
     case "text":
@@ -47,7 +58,11 @@ function ElementContent({ element, themeColors }: ElementProps) {
     case "diagram":
       return (
         <PptxMediaElement element={element}>
-          <ElementList elements={element.elements} themeColors={themeColors} />
+          <ElementList
+            editingId={editingId}
+            elements={element.elements}
+            themeColors={themeColors}
+          />
         </PptxMediaElement>
       );
     default:
@@ -55,7 +70,12 @@ function ElementContent({ element, themeColors }: ElementProps) {
   }
 }
 
-export function PptxElementRenderer({ element, themeColors }: ElementProps) {
+export const PptxElementRenderer = memo(function PptxElementRenderer({
+  element,
+  editingId,
+  themeColors,
+}: ElementProps) {
+  const editing = !!editingId && editingId === uidOf(element);
   const { left, top, width, height } = element;
   const angle = "rotate" in element ? element.rotate : 0;
   const flipX = "isFlipH" in element && element.isFlipH ? -1 : 1;
@@ -63,7 +83,8 @@ export function PptxElementRenderer({ element, themeColors }: ElementProps) {
   const link = "link" in element && safeLink(element.link);
   return (
     <div
-      className="absolute"
+      data-pptx-element={uidOf(element)}
+      className={editing ? "absolute [&_[data-pptx-text]]:invisible" : "absolute"}
       style={{
         left,
         top,
@@ -72,7 +93,7 @@ export function PptxElementRenderer({ element, themeColors }: ElementProps) {
         transform: `rotate(${angle}deg) scale(${flipX},${flipY})`,
       }}
     >
-      <ElementContent element={element} themeColors={themeColors} />
+      <ElementContent editingId={editingId} element={element} themeColors={themeColors} />
       {link && (
         <a
           href={link}
@@ -84,4 +105,4 @@ export function PptxElementRenderer({ element, themeColors }: ElementProps) {
       )}
     </div>
   );
-}
+});

@@ -1,4 +1,5 @@
-import type { Slide, Element as SlideElement } from "pptxtojson";
+import DOMPurify from "dompurify";
+import type { PptxSlideData, PptxElement as SlideElement } from "../types.js";
 
 export function safeLink(link?: string) {
   if (!link) return;
@@ -10,24 +11,25 @@ export function safeLink(link?: string) {
   }
 }
 
-const textTags = new Set([
-  "P",
-  "DIV",
-  "BR",
-  "SPAN",
-  "A",
-  "B",
-  "I",
-  "U",
-  "S",
-  "STRONG",
-  "EM",
-  "SUB",
-  "SUP",
-  "UL",
-  "OL",
-  "LI",
-]);
+const allowedTags = [
+  "p",
+  "div",
+  "br",
+  "span",
+  "a",
+  "b",
+  "i",
+  "u",
+  "s",
+  "strong",
+  "em",
+  "sub",
+  "sup",
+  "ul",
+  "ol",
+  "li",
+];
+const allowedAttrs = ["style", "href", "start", "value", "data-pptx-level"];
 const textStyles = new Set([
   "color",
   "background-color",
@@ -58,16 +60,15 @@ const textStyles = new Set([
 ]);
 
 function cleanText(html: string, wrap = true) {
-  // 在惰性模板内解析，防止清理前触发图片等外部资源请求。
+  const purified = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: allowedTags,
+    ALLOWED_ATTR: allowedAttrs,
+    ALLOW_DATA_ATTR: false,
+  });
   const doc = new DOMParser().parseFromString("<template></template>", "text/html");
   const template = doc.querySelector("template")!;
-  template.innerHTML = html;
+  template.innerHTML = purified;
   for (const node of template.content.querySelectorAll("*")) {
-    if (node.namespaceURI !== "http://www.w3.org/1999/xhtml" || !textTags.has(node.tagName)) {
-      node.remove();
-      continue;
-    }
-    const link = node.tagName === "A" && safeLink(node.getAttribute("href") ?? "");
     const style = (node as HTMLElement).style;
     for (const name of Array.from(style)) {
       if (!textStyles.has(name)) style.removeProperty(name);
@@ -75,15 +76,17 @@ function cleanText(html: string, wrap = true) {
     if (!wrap && style.whiteSpace) style.whiteSpace = "pre";
     // 画布把一个文档点映射到一个 CSS 像素，富文本也使用相同的比例。
     const css = style.cssText.replace(/(\d)pt\b/gi, "$1px");
-    for (const name of node.getAttributeNames()) {
-      if (name !== "start" && name !== "value" && name !== "data-pptx-level")
-        node.removeAttribute(name);
-    }
     if (css) node.setAttribute("style", css);
-    if (link) {
-      node.setAttribute("href", link);
-      node.setAttribute("target", "_blank");
-      node.setAttribute("rel", "noopener noreferrer");
+    else node.removeAttribute("style");
+    if (node.tagName === "A") {
+      const link = safeLink(node.getAttribute("href") ?? "");
+      if (link) {
+        node.setAttribute("href", link);
+        node.setAttribute("target", "_blank");
+        node.setAttribute("rel", "noopener noreferrer");
+      } else {
+        node.removeAttribute("href");
+      }
     }
   }
   return template;
@@ -153,7 +156,7 @@ function elementText(element: SlideElement): string {
         .filter(Boolean)
         .join("\n");
     case "diagram":
-      return elementsText(element.elements) || element.textList.join("\n");
+      return element.elements.length ? elementsText(element.elements) : element.textList.join("\n");
     case "group":
       return elementsText(element.elements);
     case "math":
@@ -163,6 +166,6 @@ function elementText(element: SlideElement): string {
   }
 }
 
-export function extractSlideText(slide: Slide) {
+export function extractSlideText(slide: PptxSlideData) {
   return elementsText([...slide.layoutElements, ...slide.elements]);
 }

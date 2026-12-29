@@ -9,6 +9,7 @@ export function FilePreview({
   mimeType,
   adapters = [],
   activeAdapterId,
+  rendererProps,
   className,
 }: FilePreviewProps) {
   const adapter = resolveAdapter(adapters, { source, fileName, mimeType, activeAdapterId });
@@ -24,7 +25,7 @@ export function FilePreview({
       <PreviewToolbar fileName={fileName} />
       <div className="flex min-h-0 flex-1 flex-col">
         {Renderer ? (
-          <Renderer fileName={fileName} mimeType={mimeType} source={source} />
+          <Renderer {...rendererProps} fileName={fileName} mimeType={mimeType} source={source} />
         ) : (
           <p className="m-auto p-6 text-center text-sm text-muted-foreground">
             暂未注册对应格式的预览适配器

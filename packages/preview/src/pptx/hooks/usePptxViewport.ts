@@ -99,8 +99,9 @@ export function usePptxViewport({
   );
 
   useLayoutEffect(() => {
+    if (current.current > numSlides) select(numSlides);
     align(false);
-  }, [align, scale]);
+  }, [align, scale, numSlides, select]);
 
   useLayoutEffect(() => {
     const root = viewport.current;
@@ -135,7 +136,7 @@ export function usePptxViewport({
   return {
     viewport,
     scale,
-    slide,
+    slide: Math.min(slide, numSlides),
     navigate,
     goPrev: () => navigate(current.current - 1),
     goNext: () => navigate(current.current + 1),

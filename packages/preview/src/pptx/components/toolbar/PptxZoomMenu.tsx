@@ -1,6 +1,6 @@
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown } from "lucide-react";
 import type { RefObject } from "react";
-import { useLayoutEffect, useRef, useState } from "react";
 import { ToolbarButton } from "../../../components/ui/ToolbarButton.js";
 import type { PptxFitMode } from "../../types.js";
 
@@ -11,7 +11,6 @@ const MODES = {
 } as const;
 
 type ZoomModeKey = keyof typeof MODES;
-type ZoomOptionValue = ZoomModeKey | number;
 
 const PRESET_PERCENTS = [50, 75, 100, 125, 150, 200] as const;
 
@@ -23,99 +22,63 @@ export interface PptxZoomMenuProps {
   onZoom: (scale: number) => void;
 }
 
-export function PptxZoomMenu({ fitMode, scale, onFit, onZoom, container }: PptxZoomMenuProps) {
-  const root = useRef<HTMLDivElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+const radioItemClass =
+  "flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:font-medium";
 
+export function PptxZoomMenu({ fitMode, scale, onFit, onZoom }: PptxZoomMenuProps) {
   const percent = Math.round(scale * 100);
-  const selected = fitMode === "custom" ? percent : fitMode;
+  const selected = fitMode === "custom" ? String(percent) : fitMode;
   const triggerLabel = fitMode === "custom" ? `${percent}%` : MODES[fitMode];
 
-  function close() {
-    setOpen(false);
-    root.current?.querySelector("button")?.focus({ preventScroll: true });
-  }
-
-  useLayoutEffect(() => {
-    const trigger = root.current;
-    const panel = menu.current;
-    const viewer = container.current;
-    if (!open || !trigger || !panel || !viewer) return;
-
-    function dismiss(event: Event) {
-      if (event.target instanceof Node && !trigger?.contains(event.target)) setOpen(false);
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key === "Escape") close();
-    }
-
-    // 宿主卡片可能裁切溢出内容，按工具栏下方的实际可用空间限制高度
-    const resize = new ResizeObserver(() => {
-      const available = viewer.getBoundingClientRect().bottom - panel.getBoundingClientRect().top;
-      panel.style.maxHeight = `${Math.max(0, available - 8)}px`;
-    });
-    resize.observe(viewer);
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("focusin", dismiss);
-    document.addEventListener("keydown", escape);
-    return () => {
-      resize.disconnect();
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("focusin", dismiss);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open, container]);
-
-  function handleSelect(value: ZoomOptionValue) {
-    if (typeof value === "number") {
-      onZoom(value / 100);
-    } else {
+  function handleSelect(value: string) {
+    if (value === "auto" || value === "fit-width" || value === "fit-page") {
       onFit(value);
+      return;
     }
-    close();
-  }
-
-  function renderOption(value: ZoomOptionValue) {
-    const isChecked = selected === value;
-    const optionText = typeof value === "number" ? `${value}%` : MODES[value];
-    return (
-      <button
-        key={value}
-        type="button"
-        role="menuitemradio"
-        aria-checked={isChecked}
-        onClick={() => handleSelect(value)}
-        className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none aria-checked:font-medium"
-      >
-        <span className="size-4 shrink-0">{isChecked && <Check className="size-4" />}</span>
-        <span>{optionText}</span>
-      </button>
-    );
+    const numeric = Number(value);
+    if (Number.isFinite(numeric) && numeric > 0) onZoom(numeric / 100);
   }
 
   return (
-    <div ref={root} className="relative">
-      <ToolbarButton
-        label="缩放选项"
-        expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-        className="w-24 gap-1"
-      >
-        {triggerLabel} <ChevronDown className="text-muted-foreground" />
-      </ToolbarButton>
-      {open && (
-        <div
-          ref={menu}
-          role="menu"
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <ToolbarButton label="缩放选项" className="w-24 gap-1">
+          {triggerLabel} <ChevronDown className="text-muted-foreground" />
+        </ToolbarButton>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="center"
+          sideOffset={6}
+          collisionPadding={8}
           aria-label="缩放选项"
-          className="absolute top-full left-1/2 z-50 mt-2 w-40 -translate-x-1/2 overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
+          className="z-50 max-h-72 w-40 overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
         >
-          {(Object.keys(MODES) as ZoomModeKey[]).map(renderOption)}
-          <div className="my-1 h-px bg-border" />
-          {PRESET_PERCENTS.map(renderOption)}
-        </div>
-      )}
-    </div>
+          <DropdownMenu.RadioGroup value={selected} onValueChange={handleSelect}>
+            {(Object.keys(MODES) as ZoomModeKey[]).map((key) => (
+              <DropdownMenu.RadioItem key={key} value={key} className={radioItemClass}>
+                <span className="size-4 shrink-0">
+                  <DropdownMenu.ItemIndicator>
+                    <Check className="size-4" />
+                  </DropdownMenu.ItemIndicator>
+                </span>
+                <span>{MODES[key]}</span>
+              </DropdownMenu.RadioItem>
+            ))}
+            <DropdownMenu.Separator className="my-1 h-px bg-border" />
+            {PRESET_PERCENTS.map((value) => (
+              <DropdownMenu.RadioItem key={value} value={String(value)} className={radioItemClass}>
+                <span className="size-4 shrink-0">
+                  <DropdownMenu.ItemIndicator>
+                    <Check className="size-4" />
+                  </DropdownMenu.ItemIndicator>
+                </span>
+                <span>{value}%</span>
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }

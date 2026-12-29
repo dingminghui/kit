@@ -17,6 +17,9 @@ import { useState, type DragEvent, type FormEvent } from "react";
 import { PLAYGROUND_SAMPLES } from "../samples.js";
 
 interface PreviewSidebarProps {
+  editable: boolean;
+  dirty: boolean;
+  onEditableChange: (value: boolean) => void;
   /** 已注册的全部预览适配器 */
   adapters: readonly PreviewAdapter[];
   /** 当前输入源（本地文件或远程地址） */
@@ -78,6 +81,9 @@ export function PreviewSidebar({
   fileName,
   urlInput,
   resolvedAdapter,
+  editable,
+  dirty,
+  onEditableChange,
   manualAdapterId,
   onUrlInputChange,
   onSubmitUrl,
@@ -316,6 +322,32 @@ export function PreviewSidebar({
             })}
           </div>
         </section>
+
+        {activeAdapterId === "pptx" && (
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={editable}
+              onClick={() => onEditableChange(!editable)}
+              className="group flex min-h-8 cursor-pointer items-center gap-2 rounded-md text-xs font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <span
+                aria-hidden="true"
+                className="h-5 w-9 rounded-full bg-input p-0.5 transition-colors after:block after:size-4 after:rounded-full after:bg-background after:shadow-sm after:transition-transform group-aria-checked:bg-primary group-aria-checked:after:translate-x-4"
+              />
+              PPTX 编辑模式
+            </button>
+            {editable && dirty && (
+              <span
+                role="status"
+                className="rounded bg-secondary px-2 py-1 text-xs text-secondary-foreground"
+              >
+                有未保存修改
+              </span>
+            )}
+          </div>
+        )}
 
         {/* 区块五：内置测试素材（随当前选中渲染器联动） */}
         {visibleSamples.length > 0 && (

@@ -1,17 +1,16 @@
-import type { ReactNode } from "react";
+import type { ComponentPropsWithoutRef, ReactNode, Ref } from "react";
 import { cn } from "../../utils/cn.js";
 
-export interface ToolbarButtonProps {
+export interface ToolbarButtonProps extends Omit<ComponentPropsWithoutRef<"button">, "children"> {
+  ref?: Ref<HTMLButtonElement>;
   label: string;
   children: ReactNode;
   active?: boolean;
   expanded?: boolean;
-  disabled?: boolean;
-  className?: string;
-  onClick: () => void;
 }
 
 export function ToolbarButton({
+  ref,
   label,
   children,
   active,
@@ -19,9 +18,11 @@ export function ToolbarButton({
   disabled,
   className,
   onClick,
+  ...rest
 }: ToolbarButtonProps) {
   return (
     <button
+      ref={ref}
       type="button"
       title={label}
       aria-label={label}
@@ -34,6 +35,7 @@ export function ToolbarButton({
         className,
       )}
       onClick={onClick}
+      {...rest}
     >
       {children}
     </button>

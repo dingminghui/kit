@@ -35,8 +35,16 @@ type PptxDocumentProps = PptxPreviewProps & { source: PreviewSource; onRetry: ()
 
 function PptxDocument(props: PptxDocumentProps) {
   const { source, onRetry } = props;
-  const { progress, error, presentation, buffer } = usePptxDocument(props);
+  const { progress, error, presentation, buffer, assets } = usePptxDocument(props);
   if (error) return <PptxErrorState error={error} onRetry={onRetry} />;
-  if (!presentation || !buffer) return <PptxLoadingState progress={progress} />;
-  return <PptxViewer {...props} source={source} presentation={presentation} buffer={buffer} />;
+  if (!presentation || !buffer || !assets) return <PptxLoadingState progress={progress} />;
+  return (
+    <PptxViewer
+      assets={assets}
+      {...props}
+      source={source}
+      presentation={presentation}
+      buffer={buffer}
+    />
+  );
 }

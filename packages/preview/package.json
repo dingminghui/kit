@@ -66,12 +66,29 @@
   },
   "license": "ISC",
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@radix-ui/react-dropdown-menu": "^2.3.3",
     "@tanstack/react-virtual": "^3.15.4",
+    "@tiptap/extension-highlight": "^3.35.3",
+    "@tiptap/extension-text-align": "^3.35.3",
+    "@tiptap/extension-text-style": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
     "docx-preview": "^0.4.1",
+    "dompurify": "^3.5.2",
     "exceljs": "^4.4.0",
+    "immer": "^11.2.26",
     "pdfjs-dist": "6.5.438",
+    "pptxgenjs": "^4.0.1",
     "pptxtojson": "^3.0.3",
+    "react-moveable": "^0.56.0",
     "react-pdf": "^11.1.0",
-    "ssf": "^0.11.2"
+    "react-selecto": "^1.26.3",
+    "ssf": "^0.11.2",
+    "zundo": "^2.3.0",
+    "zustand": "^5.1.1"
   }
 }

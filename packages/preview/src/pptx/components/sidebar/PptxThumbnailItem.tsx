@@ -2,8 +2,11 @@ import { memo } from "react";
 import { cn } from "../../../utils/cn.js";
 import type { PptxPresentation } from "../../types.js";
 import { PptxSlide } from "../slide/PptxSlide.js";
+import type { SlideActionsProps } from "./SlideActions.js";
+import { SlideActions } from "./SlideActions.js";
 
 interface ThumbnailProps {
+  actions?: Pick<SlideActionsProps, "pages" | "slideId">;
   presentation: PptxPresentation;
   number: number;
   active: boolean;
@@ -13,6 +16,7 @@ interface ThumbnailProps {
 const width = 136;
 
 export const PptxThumbnailItem = memo(function PptxThumbnailItem({
+  actions,
   presentation,
   number,
   active,
@@ -20,7 +24,7 @@ export const PptxThumbnailItem = memo(function PptxThumbnailItem({
 }: ThumbnailProps) {
   const { slides, size, themeColors } = presentation;
   const scale = width / size.width;
-  return (
+  const thumbnail = (
     <button
       type="button"
       aria-label={`第 ${number} 页`}
@@ -53,5 +57,11 @@ export const PptxThumbnailItem = memo(function PptxThumbnailItem({
       </div>
       {number}
     </button>
+  );
+  if (!actions) return thumbnail;
+  return (
+    <SlideActions {...actions} count={slides.length} index={number - 1} active={active}>
+      {thumbnail}
+    </SlideActions>
   );
 });

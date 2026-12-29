@@ -1,5 +1,5 @@
 import type { Shadow, Shape, Text, TextDirection } from "pptxtojson";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { fillStyle } from "../../utils/fill.js";
 import { sanitizeHtml } from "../../utils/sanitize.js";
 
@@ -24,9 +24,8 @@ function alignment(value: string) {
   return "flex-start";
 }
 
-export function RichText({ element }: { element: Text | Shape }) {
-  const { content, autoFit, textInset, textDirection } = element;
-  if (!content) return null;
+export function TextLayout({ element, children }: { element: Text | Shape; children: ReactNode }) {
+  const { autoFit, textInset, textDirection } = element;
   const direction =
     textDirection ?? (element.type === "text" && element.isVertical ? "eaVert" : "horz");
   const scale = autoFit?.type === "text" ? (autoFit.fontScale ?? 100) / 100 : 1;
@@ -43,17 +42,26 @@ export function RichText({ element }: { element: Text | Shape }) {
       }}
     >
       <div
-        data-pptx-text=""
+        data-pptx-text={children ? undefined : ""}
         className="shrink-0"
         style={{
           zoom: scale,
           overflowWrap: element.wrap ? "anywhere" : "normal",
           textWrap: element.wrap ? undefined : "nowrap",
         }}
-        dangerouslySetInnerHTML={{ __html: sanitizeHtml(content, element.wrap) }}
-      />
+        dangerouslySetInnerHTML={
+          children ? undefined : { __html: sanitizeHtml(element.content, element.wrap) }
+        }
+      >
+        {children}
+      </div>
     </div>
   );
+}
+
+export function RichText({ element }: { element: Text | Shape }) {
+  if (!element.content) return null;
+  return <TextLayout element={element}>{null}</TextLayout>;
 }
 
 export function PptxTextElement({ element }: { element: Text }) {
