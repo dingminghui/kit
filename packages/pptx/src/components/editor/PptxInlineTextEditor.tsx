@@ -14,7 +14,7 @@ interface InlineProps {
 }
 
 export function PptxInlineTextEditor({ element, scale, attach, onExit }: InlineProps) {
-  const { uid, content, left, top, width, height, rotate, isFlipH, isFlipV } = element;
+  const { uid, content, left, top, width, height, rotate } = element;
   const options = useMemo(() => textOptions(content, element.wrap), [content, element.wrap]);
   const editor = useEditor({ ...options, immediatelyRender: false });
   useLayoutEffect(() => {
@@ -57,7 +57,7 @@ export function PptxInlineTextEditor({ element, scale, attach, onExit }: InlineP
           cursor: "text",
           touchAction: "auto",
           userSelect: "text",
-          transform: `rotate(${rotate ?? 0}deg) scale(${isFlipH ? -1 : 1},${isFlipV ? -1 : 1})`,
+          transform: `rotate(${rotate ?? 0}deg)`,
           border:
             element.type === "text" ? `${element.borderWidth}px solid transparent` : undefined,
         }}

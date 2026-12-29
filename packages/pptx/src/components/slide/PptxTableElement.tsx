@@ -36,7 +36,7 @@ export function PptxTableElement({ element }: { element: Table }) {
     <table
       style={{
         width: "100%",
-        height: "100%",
+        minHeight: "100%",
         tableLayout: "fixed",
         borderCollapse: "collapse",
         ...borders(element.borders),
@@ -60,7 +60,10 @@ export function PptxTableElement({ element }: { element: Table }) {
                   rowSpan={cell.rowSpan}
                   style={cellStyle(cell)}
                   dangerouslySetInnerHTML={{
-                    __html: sanitizeHtml(cell.text, true, { adjustLineHeight: true }),
+                    __html: sanitizeHtml(cell.text, true, {
+                      adjustLineHeight: true,
+                      forRender: true,
+                    }),
                   }}
                 />
               );

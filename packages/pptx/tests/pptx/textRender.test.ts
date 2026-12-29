@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Text } from "pptxtojson";
+import type { Shape, Text } from "pptxtojson";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
+import { PptxElementRenderer } from "../../src/components/slide/PptxElementRenderer.js";
+import { imageClipPath } from "../../src/components/slide/PptxImageElement.js";
+import { isValidSvgPath } from "../../src/components/slide/PptxShapeElement.js";
 import { PptxTextElement } from "../../src/components/slide/PptxTextElement.js";
 import {
   adjustUnitlessLineHeight,
   detectNoWrapAlign,
+  isSafeCssGradient,
   normalizeCssLengths,
   PPTX_SINGLE_LINE_HEIGHT,
   sanitizeHtml,
@@ -52,6 +56,25 @@ test("adjustUnitlessLineHeight 与 normalizeCssLengths 正确换算行距与高�
   );
 });
 
+test("isSafeCssGradient 与 isValidSvgPath 过滤不安全渐变与无效路径", () => {
+  assert.equal(isSafeCssGradient("linear-gradient(135deg, #ff0000 0%, #0000ff 100%)"), true);
+  assert.equal(isSafeCssGradient("radial-gradient(circle, #fff, #000)"), true);
+  assert.equal(isSafeCssGradient("url(https://evil.example/a.png)"), false);
+  assert.equal(isSafeCssGradient("linear-gradient(90deg, url(javascript:alert(1)), #000)"), false);
+  assert.equal(isSafeCssGradient("linear-gradient(90deg, red, blue); color: red"), false);
+
+  assert.equal(isValidSvgPath("M0 0L100 0"), true);
+  assert.equal(isValidSvgPath("M0 NaN L100 0"), false);
+  assert.equal(isValidSvgPath("M0 Infinity L100 0"), false);
+  assert.equal(isValidSvgPath("   "), false);
+  assert.equal(isValidSvgPath(undefined), false);
+
+  assert.equal(imageClipPath("diamond"), "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)");
+  assert.equal(imageClipPath("round1Rect"), "inset(0 round 0 16% 0 0)");
+  assert.equal(imageClipPath("rect"), undefined);
+  assert.equal(imageClipPath(undefined), undefined);
+});
+
 test(
   "sanitizeHtml 仅在渲染选项下换算无单位行距并放大长度单位，默认模式保持原值",
   { skip: typeof DOMParser === "undefined" },
@@ -81,6 +104,41 @@ test(
       lengthScale: TEXT_RENDER_SCALE,
     });
     assert.match(fixedLineHeight, /line-height:\s*48px/);
+  },
+);
+
+test(
+  "sanitizeHtml 渲染模式支持空段落撑高、首末段边距归零、列表标号样式提升与渐变文字",
+  { skip: typeof DOMParser === "undefined" },
+  () => {
+    const html = [
+      '<p style="margin-top: 12pt; margin-bottom: 6pt;"><span style="background: linear-gradient(90deg, #ff0000 0%, #0000ff 100%); background-clip: text; color: transparent;">渐变标题</span></p>',
+      "<p></p>",
+      '<ul><li><span style="font-size: 14pt; color: #ffffff;">条目一</span></li><li><span style="font-size: 14pt; color: #ffffff;">条目二</span></li></ul>',
+      '<p style="margin-top: 8pt; margin-bottom: 16pt;">末段</p>',
+    ].join("");
+
+    const rendered = sanitizeHtml(html, true, {
+      adjustLineHeight: true,
+      lengthScale: TEXT_RENDER_SCALE,
+      forRender: true,
+    });
+    assert.match(rendered, /background-image:\s*linear-gradient\(/i);
+    assert.match(rendered, /-webkit-background-clip:\s*text/i);
+    assert.match(rendered, /-webkit-text-fill-color:\s*transparent/i);
+    assert.match(rendered, /min-block-size:\s*1lh/);
+    assert.doesNotMatch(rendered, /<br\s*\/?>/i);
+    assert.match(
+      rendered,
+      /<ul style="[^"]*font-size:\s*28px[^"]*color:\s*rgb\(255,\s*255,\s*255\)/i,
+    );
+
+    const doc = new DOMParser().parseFromString(rendered, "text/html");
+    const children = Array.from(doc.body.children) as HTMLElement[];
+    assert.equal(children[0].style.marginTop, "0px");
+    assert.equal(children[0].style.marginBottom, "12px");
+    assert.equal(children.at(-1)?.style.marginTop, "16px");
+    assert.equal(children.at(-1)?.style.marginBottom, "0px");
   },
 );
 
@@ -142,5 +200,58 @@ test(
     assert.equal(scaledLayer.style.paddingTop, "4px");
     assert.match(textNode.innerHTML, /font-size:\s*18px/);
     assert.match(textNode.innerHTML, /line-height:\s*1\.2/);
+  },
+);
+
+test(
+  "翻转形状仅翻转几何图形不镜像内部文字，并设置 PowerPoint 默认描边尖角属性",
+  { skip: typeof document === "undefined" },
+  async (t) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const previous = Reflect.get(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+    Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+    t.after(async () => {
+      await act(async () => root.unmount());
+      host.remove();
+      Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", previous);
+    });
+
+    const shape: Shape = {
+      type: "shape",
+      id: "s1",
+      name: "箭头",
+      order: 0,
+      left: 10,
+      top: 20,
+      width: 120,
+      height: 60,
+      rotate: 15,
+      isFlipH: true,
+      isFlipV: false,
+      fill: { type: "color", value: "#3b82f6" },
+      borderColor: "#1d4ed8",
+      borderWidth: 2,
+      borderType: "solid",
+      borderStrokeDasharray: "0",
+      shapType: "rightArrow",
+      vAlign: "mid",
+      wrap: true,
+      content: "<p>正向文字</p>",
+    };
+
+    await act(async () =>
+      root.render(createElement(PptxElementRenderer, { element: shape, themeColors: [] })),
+    );
+
+    const wrapper = host.querySelector<HTMLElement>("[data-pptx-element]");
+    const svg = host.querySelector<SVGSVGElement>("svg");
+    const path = host.querySelector<SVGPathElement>("path");
+    assert.ok(wrapper && svg && path);
+    assert.equal(wrapper.style.transform, "rotate(15deg) scale(1,1)");
+    assert.equal(svg.style.transform, "scale(-1,1)");
+    assert.equal(path.getAttribute("stroke-linecap"), "butt");
+    assert.equal(path.getAttribute("stroke-miterlimit"), "8");
   },
 );

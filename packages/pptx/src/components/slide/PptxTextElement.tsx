@@ -47,6 +47,7 @@ export function TextLayout({ element, children }: { element: Text | Shape; child
     ? sanitizeHtml(element.content, element.wrap, {
         adjustLineHeight: true,
         lengthScale: renderScale,
+        forRender: true,
       })
     : undefined;
 

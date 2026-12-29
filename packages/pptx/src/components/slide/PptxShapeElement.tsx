@@ -103,12 +103,20 @@ function dashArray(shape: Shape) {
   if (shape.borderType === "dotted") return "1 2";
 }
 
+export function isValidSvgPath(path?: string) {
+  if (!path || !path.trim()) return false;
+  return !/\b(?:NaN|Infinity)\b/i.test(path);
+}
+
 export function PptxShapeElement({ element, editing }: { element: Shape; editing?: boolean }) {
   const id = useId();
-  const { width, height, headEnd, tailEnd, shadow, borderColor, path } = element;
-  const box = path && element.pathViewBox;
+  const { width, height, headEnd, tailEnd, shadow, borderColor, path, isFlipH, isFlipV } = element;
+  const validPath = isValidSvgPath(path) ? path : undefined;
+  const box = validPath && element.pathViewBox;
   const paint = svgFill(element.fill);
   const fill = paint.type === "color" ? paint.color : `url(#${id})`;
+  const flipTransform =
+    isFlipH || isFlipV ? `scale(${isFlipH ? -1 : 1},${isFlipV ? -1 : 1})` : undefined;
   // 直线的包围盒可能某一边为零，此时不能设置零宽高的 viewBox。
   const viewBox =
     box && box.width > 0 && box.height > 0
@@ -122,10 +130,10 @@ export function PptxShapeElement({ element, editing }: { element: Shape; editing
         viewBox={viewBox}
         preserveAspectRatio="none"
         aria-hidden="true"
-
         style={{
           position: "absolute",
           overflow: "visible",
+          transform: flipTransform,
           filter: shadow && `drop-shadow(${shadowStyle(shadow)})`,
         }}
       >
@@ -135,10 +143,12 @@ export function PptxShapeElement({ element, editing }: { element: Shape; editing
           <ArrowMarker id={id + "-tail"} end={tailEnd} color={borderColor} />
         </defs>
         <path
-          d={path || fallbackPath(element)}
+          d={validPath || fallbackPath(element)}
           fill={element.strokeOnly ? "none" : fill}
           stroke={borderColor}
           strokeWidth={element.borderWidth}
+          strokeLinecap="butt"
+          strokeMiterlimit={8}
           strokeDasharray={dashArray(element)}
           vectorEffect="non-scaling-stroke"
           markerStart={headEnd && headEnd.type !== "none" ? `url(#${id}-head)` : undefined}

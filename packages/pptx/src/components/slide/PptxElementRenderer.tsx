@@ -98,8 +98,10 @@ export const PptxElementRenderer = memo(function PptxElementRenderer({
   const editing = !!editingId && editingId === uidOf(element);
   const { left, top, width, height } = element;
   const angle = "rotate" in element ? element.rotate : 0;
-  const flipX = "isFlipH" in element && element.isFlipH ? -1 : 1;
-  const flipY = "isFlipV" in element && element.isFlipV ? -1 : 1;
+  // 形状和文本框在 PowerPoint 中翻转只作用于几何图形，不镜像内部文字，翻转交由对应组件内部处理。
+  const flipOuter = element.type !== "shape" && element.type !== "text";
+  const flipX = flipOuter && "isFlipH" in element && element.isFlipH ? -1 : 1;
+  const flipY = flipOuter && "isFlipV" in element && element.isFlipV ? -1 : 1;
   const link = "link" in element && safeLink(element.link);
   return (
     <div
