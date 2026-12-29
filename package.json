@@ -21,6 +21,7 @@
     "clean": "pnpm --filter './packages/*' clean && rm -rf node_modules",
     "storybook": "pnpm --filter @kit/storybook storybook",
     "build-storybook": "pnpm --filter @kit/storybook build-storybook",
+    "test:visual": "pnpm --filter @kit/storybook test:visual",
     "changeset": "changeset",
     "version": "changeset version",
     "release": "pnpm build && changeset publish",

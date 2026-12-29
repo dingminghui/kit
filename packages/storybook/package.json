@@ -10,6 +10,8 @@
     "build": "storybook build",
     "build-storybook": "storybook build",
     "typecheck": "tsc --noEmit",
+    "test:visual": "playwright test",
+    "test:visual:update": "playwright test --update-snapshots",
     "clean": "rm -rf storybook-static"
   },
   "dependencies": {
@@ -27,6 +29,7 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@storybook/addon-docs": "^11.1.2",
     "@storybook/react-vite": "^11.1.2",
     "@tailwindcss/vite": "^4.3.5",
