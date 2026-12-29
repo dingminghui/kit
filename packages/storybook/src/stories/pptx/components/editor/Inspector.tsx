@@ -18,6 +18,17 @@ function Geometry({ editor }: EditorProps) {
     return <p>已选中 {editor.selectedElements.length} 个元素</p>;
   return (
     <fieldset className="grid grid-cols-2 gap-2" disabled={item.locked}>
+      <label className="cluster col-span-2 rounded-md bg-muted px-2 text-xs text-secondary">
+        名称
+        <input
+          className="h-8 min-w-0 flex-1 text-foreground"
+          type="text"
+          aria-label="元素名称"
+          value={item.name ?? ""}
+          placeholder={item.type}
+          onChange={(e) => editor.renameElement(item.uid, e.target.value)}
+        />
+      </label>
       {fields.map(([key, label]) => {
         const min = key === "width" || key === "height" ? 1 : undefined;
         return (

@@ -1,0 +1,176 @@
+import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  Check,
+  Eraser,
+  Italic,
+  Strikethrough,
+  Underline,
+} from "lucide-react";
+import { ToolbarButton } from "../../../../../components/ui/ToolbarButton.js";
+import type { EditorProps } from "../Toolbar.js";
+import { toHexColor } from "./color.js";
+
+export const TEXT_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 42, 48, 56, 64, 72];
+export const PRESET_FONTS = [
+  "Microsoft YaHei",
+  "PingFang SC",
+  "SimHei",
+  "SimSun",
+  "KaiTi",
+  "Arial",
+  "Calibri",
+  "Times New Roman",
+  "Georgia",
+  "Courier New",
+];
+
+export function buildFontOptions(usedFonts: string[], currentFont: string) {
+  const names = new Set<string>(PRESET_FONTS);
+  for (const font of usedFonts) {
+    const cleaned = font.replace(/^['"]|['"]$/g, "").trim();
+    if (cleaned) names.add(cleaned);
+  }
+  const current = currentFont.replace(/^['"]|['"]$/g, "").trim();
+  if (current) names.add(current);
+  return Array.from(names);
+}
+
+export function TextTools({ editor }: EditorProps) {
+  const format = editor.textFormat;
+  const disabled = !format;
+  const currentFont = format?.fontFamily.replace(/^['"]|['"]$/g, "").trim() ?? "";
+  const currentSize = format?.fontSize ?? 16;
+  const fonts = buildFontOptions(editor.presentation.usedFonts, currentFont);
+  const sizes = [...new Set([...TEXT_SIZES, currentSize])].sort((a, b) => a - b);
+
+  return (
+    <div className="cluster border-r border-border pr-2" data-pptx-keep-text-edit="">
+      <select
+        className="field max-w-36 disabled:opacity-50"
+        aria-label="字体"
+        disabled={disabled}
+        value={currentFont}
+        onChange={(e) => editor.setFontFamily(e.target.value)}
+      >
+        <option value="">默认字体</option>
+        {fonts.map((font) => (
+          <option key={font} value={font}>
+            {font}
+          </option>
+        ))}
+      </select>
+
+      <select
+        className="field w-18 disabled:opacity-50"
+        aria-label="字号"
+        disabled={disabled}
+        value={currentSize}
+        onChange={(e) => editor.setFontSize(Number(e.target.value))}
+      >
+        {sizes.map((size) => (
+          <option key={size} value={size}>
+            {size}
+          </option>
+        ))}
+      </select>
+
+      <ToolbarButton
+        label="加粗"
+        icon={Bold}
+        disabled={disabled}
+        aria-pressed={!!format?.bold}
+        onClick={editor.toggleBold}
+      />
+      <ToolbarButton
+        label="斜体"
+        icon={Italic}
+        disabled={disabled}
+        aria-pressed={!!format?.italic}
+        onClick={editor.toggleItalic}
+      />
+      <ToolbarButton
+        label="下划线"
+        icon={Underline}
+        disabled={disabled}
+        aria-pressed={!!format?.underline}
+        onClick={editor.toggleUnderline}
+      />
+      <ToolbarButton
+        label="删除线"
+        icon={Strikethrough}
+        disabled={disabled}
+        aria-pressed={!!format?.strike}
+        onClick={editor.toggleStrike}
+      />
+
+      <label className="cluster text-xs text-secondary">
+        字色
+        <input
+          type="color"
+          aria-label="文字颜色"
+          disabled={disabled}
+          className="size-7 cursor-pointer rounded border border-border bg-card p-0.5 disabled:cursor-default disabled:opacity-40"
+          value={toHexColor(format?.color, "#000000")}
+          onChange={(e) => editor.setTextColor(e.target.value)}
+        />
+      </label>
+
+      <label className="cluster text-xs text-secondary">
+        高亮
+        <input
+          type="color"
+          aria-label="文字高亮色"
+          disabled={disabled}
+          className="size-7 cursor-pointer rounded border border-border bg-card p-0.5 disabled:cursor-default disabled:opacity-40"
+          value={toHexColor(format?.highlight, "#fff59d")}
+          onChange={(e) => editor.setTextHighlight(e.target.value)}
+        />
+      </label>
+      <ToolbarButton
+        label="清除高亮"
+        icon={Eraser}
+        disabled={disabled || !format?.highlight}
+        onClick={() => editor.setTextHighlight("")}
+      />
+
+      <ToolbarButton
+        label="左对齐"
+        icon={AlignLeft}
+        disabled={disabled}
+        aria-pressed={format?.align === "left"}
+        onClick={() => editor.setTextAlign("left")}
+      />
+      <ToolbarButton
+        label="居中"
+        icon={AlignCenter}
+        disabled={disabled}
+        aria-pressed={format?.align === "center"}
+        onClick={() => editor.setTextAlign("center")}
+      />
+      <ToolbarButton
+        label="右对齐"
+        icon={AlignRight}
+        disabled={disabled}
+        aria-pressed={format?.align === "right"}
+        onClick={() => editor.setTextAlign("right")}
+      />
+      <ToolbarButton
+        label="两端对齐"
+        icon={AlignJustify}
+        disabled={disabled}
+        aria-pressed={format?.align === "justify"}
+        onClick={() => editor.setTextAlign("justify")}
+      />
+
+      {!disabled && (
+        <ToolbarButton label="完成编辑" icon={Check} onClick={editor.finishTextEdit}>
+          完成
+        </ToolbarButton>
+      )}
+    </div>
+  );
+}
