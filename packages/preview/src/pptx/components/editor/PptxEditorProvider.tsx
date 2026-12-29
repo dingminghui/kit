@@ -1,20 +1,21 @@
 import type { Element } from "pptxtojson";
 import type { ReactNode, RefObject } from "react";
-import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
 import { usePptxCanvasGestures } from "../../hooks/usePptxCanvasGestures.js";
 import type { ExportOptions } from "../../hooks/usePptxExport.js";
 import { usePptxExport } from "../../hooks/usePptxExport.js";
 import { usePptxPages } from "../../hooks/usePptxPages.js";
 import type { usePptxViewport } from "../../hooks/usePptxViewport.js";
-import type { ElementPropsPatch } from "../../types.js";
+import type { ElementPropsPatch, PptxPreviewProps } from "../../types.js";
 
 interface WorkspaceProps extends ExportOptions {
   view: ReturnType<typeof usePptxViewport>;
   container: RefObject<HTMLDivElement | null>;
+  onRegenerateSlide?: PptxPreviewProps["onRegenerateSlide"];
 }
 
 function useWorkspace(props: WorkspaceProps) {
-  const { editor, assets, view, container } = props;
+  const { editor, assets, view, container, onRegenerateSlide } = props;
   const { slide, scale, viewport, navigate } = view;
   const active = editor.presentation.slides[slide - 1];
   const { slideId } = active;
@@ -22,6 +23,7 @@ function useWorkspace(props: WorkspaceProps) {
   const exporting = usePptxExport(props, canvas.session.finishText);
   const pages = usePptxPages(editor, slide, navigate);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
 
   useLayoutEffect(() => {
@@ -60,6 +62,27 @@ function useWorkspace(props: WorkspaceProps) {
     editor.commitCommand({ type: "UPDATE_ELEMENT_PROPS", slideId, uid, props });
   }
 
+  const regenerateSlide = useCallback(
+    async (index: number) => {
+      if (!onRegenerateSlide) return;
+      const target = editor.presentation.slides[index];
+      if (!target) return;
+      canvas.session.finishText();
+      setRegeneratingId(target.slideId);
+      try {
+        const nextSlide = await onRegenerateSlide({
+          slideId: target.slideId,
+          index,
+          slide: target,
+        });
+        if (nextSlide) editor.replaceSlide(target.slideId, nextSlide);
+      } finally {
+        setRegeneratingId((current) => (current === target.slideId ? null : current));
+      }
+    },
+    [canvas.session, editor, onRegenerateSlide],
+  );
+
   return {
     editor,
     assets,
@@ -72,6 +95,9 @@ function useWorkspace(props: WorkspaceProps) {
     insert,
     update,
     container,
+    canRegenerate: Boolean(onRegenerateSlide),
+    regeneratingId,
+    regenerateSlide,
   };
 }
 

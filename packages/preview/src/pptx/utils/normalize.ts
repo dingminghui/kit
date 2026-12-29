@@ -21,7 +21,8 @@ export function normalizeElements(elements: PptxElement[], parent: string): Edit
     }) as EditableElement[];
 }
 
-export function normalizeSlide(slide: PptxSlideData, slideId: string): EditableSlide {
+export function normalizeSlide(slide: PptxSlideData, fallbackId: string): EditableSlide {
+  const slideId = slide.slideId || fallbackId;
   const layoutElements = normalizeElements(slide.layoutElements, slideId + "/layout");
   for (const item of layoutElements) item.order -= layoutElements.length;
   const elements = normalizeElements(slide.elements, slideId);

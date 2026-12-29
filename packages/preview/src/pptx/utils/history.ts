@@ -2,14 +2,18 @@ import { produce } from "immer";
 import { temporal } from "zundo";
 import { createStore } from "zustand/vanilla";
 import type {
+  EditablePresentation,
   EditorAction,
   EditorCommand,
   EditorSnapshot,
   EditorState,
   PptxPresentation,
+  PptxSlideData,
 } from "../types.js";
 import { applyCommand } from "./commands.js";
-import { normalizePresentation } from "./normalize.js";
+import { normalizePresentation, normalizeSlide } from "./normalize.js";
+import { extractSlideText } from "./sanitize.js";
+import { clamp } from "./source.js";
 
 export interface PptxStoreState {
   presentation: EditorState["presentation"];
@@ -21,6 +25,28 @@ export interface PptxStoreState {
   commitCommand: (command?: EditorCommand) => void;
   cancelPreview: () => void;
   markSaved: (version?: number) => void;
+  appendSlide: (slide: PptxSlideData, options?: { slideId?: string; index?: number }) => void;
+}
+
+function mergeStreamSlide(
+  doc: EditablePresentation,
+  slide: PptxSlideData,
+  options?: { slideId?: string; index?: number },
+): EditablePresentation {
+  const slides = doc.slides.slice();
+  const texts = [...doc.slideTexts];
+  const targetId = options?.slideId ?? slide.slideId ?? `slide-${slides.length}`;
+  const normalized = normalizeSlide({ ...slide, slideId: targetId }, targetId);
+  const existing = slides.findIndex((item) => item.slideId === targetId);
+  if (existing >= 0) {
+    slides[existing] = normalized;
+    texts[existing] = extractSlideText(normalized);
+  } else {
+    const at = clamp(options?.index ?? slides.length, 0, slides.length);
+    slides.splice(at, 0, normalized);
+    texts.splice(at, 0, extractSlideText(normalized));
+  }
+  return { ...doc, slides, slideTexts: texts };
 }
 
 export function createPptxStore(doc: PptxPresentation) {
@@ -90,6 +116,22 @@ export function createPptxStore(doc: PptxPresentation) {
         },
         markSaved(version) {
           set((state) => ({ savedVersion: version ?? state.version }));
+        },
+        appendSlide(slide, options) {
+          // 流式后台追加页面不计入撤销栈，也不触发未保存脏状态，避免打断当前编辑。
+          const temporalState = store.temporal.getState();
+          const wasTracking = temporalState.isTracking;
+          temporalState.pause();
+          set((state) => ({
+            presentation: mergeStreamSlide(state.presentation, slide, options),
+            baseline: state.baseline
+              ? {
+                  ...state.baseline,
+                  presentation: mergeStreamSlide(state.baseline.presentation, slide, options),
+                }
+              : null,
+          }));
+          if (wasTracking) temporalState.resume();
         },
       }),
       {

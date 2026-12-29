@@ -7,7 +7,7 @@ import type { AssetRegistry } from "../utils/normalize.js";
 import type { PptxEditorStore } from "./usePptxEditorStore.js";
 
 export interface ExportOptions extends Pick<PptxPreviewProps, "fileName" | "onExport"> {
-  source: PreviewSource;
+  source?: PreviewSource;
   editor: PptxEditorStore;
   assets: AssetRegistry;
 }

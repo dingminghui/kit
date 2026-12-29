@@ -2,8 +2,15 @@ import type { BaseElement, Element, Fill, Group, Slide } from "pptxtojson";
 import type { PptxElement, PptxPresentation, PptxSize, PptxSlideData } from "../types.js";
 
 type WithUid<T> = T extends { elements: (infer Child)[] }
-  ? Omit<T, "elements"> & { uid: string; elements: WithUid<Child>[]; rotate?: number }
-  : T & { uid: string; rotate?: number };
+  ? Omit<T, "elements"> & {
+      uid: string;
+      elements: WithUid<Child>[];
+      rotate?: number;
+      locked?: boolean;
+      name?: string;
+      role?: string;
+    }
+  : T & { uid: string; rotate?: number; locked?: boolean; name?: string; role?: string };
 
 export type EditableElement = (
   | WithUid<BaseElement>
@@ -11,7 +18,7 @@ export type EditableElement = (
       uid: string;
       elements: EditableElement[];
     })
-) & { isFlipH?: boolean; isFlipV?: boolean };
+) & { isFlipH?: boolean; isFlipV?: boolean; locked?: boolean; name?: string; role?: string };
 export type EditableSlide = Omit<Slide, "elements" | "layoutElements"> & {
   slideId: string;
   layoutElements: EditableElement[];
@@ -50,13 +57,14 @@ export type LayerAction = "front" | "back" | "forward" | "backward";
 export type AlignAction =
   "left" | "center" | "right" | "top" | "middle" | "bottom" | "distribute-h" | "distribute-v";
 type EditableProps<T> = T extends Element
-  ? Partial<Omit<T, "type" | "order" | "elements" | "id">>
+  ? Partial<Omit<T, "type" | "order" | "elements" | "id">> & { locked?: boolean; name?: string }
   : never;
 
 export type EditorCommand =
   | { type: "ADD_SLIDE"; slide: PptxSlideData; index?: number }
   | ({ slideId: string } & (
       | { type: "DELETE_SLIDE" | "DUPLICATE_SLIDE" }
+      | { type: "REPLACE_SLIDE"; slide: PptxSlideData }
       | { type: "REORDER_SLIDE"; index: number }
       | { type: "UPDATE_SLIDE_FILL"; fill: Fill }
       | { type: "UPDATE_SLIDE_NOTE"; note: string }
@@ -66,6 +74,7 @@ export type EditorCommand =
       | { type: "DELETE_ELEMENTS"; ids: string[] }
       | { type: "UPDATE_ELEMENTS_GEOMETRY"; updates: GeometryUpdate[] }
       | { type: "UPDATE_ELEMENT_PROPS"; uid: string; props: EditableProps<Element> }
+      | { type: "SET_ELEMENT_LOCKED"; uid: string; locked: boolean }
       | { type: "REORDER_ZINDEX"; ids: string[]; action: LayerAction }
       | { type: "REORDER_ELEMENT"; uid: string; index: number }
     ));

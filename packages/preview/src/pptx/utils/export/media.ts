@@ -1,5 +1,21 @@
 import type { AssetRegistry } from "../normalize.js";
 
+const EXT_MIME: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  svg: "image/svg+xml",
+  bmp: "image/bmp",
+};
+
+function inferMimeFromUrl(url: string) {
+  const clean = url.split("?")[0]?.split("#")[0] ?? "";
+  const ext = clean.split(".").pop()?.toLowerCase() ?? "";
+  return EXT_MIME[ext];
+}
+
 async function imageData(url: string, assets?: AssetRegistry) {
   if (/^data:image\/[\w.+-]+;base64,/i.test(url)) return url;
   let blob = assets?.getBlob(url);
@@ -9,7 +25,12 @@ async function imageData(url: string, assets?: AssetRegistry) {
     if (!response.ok) throw new Error("图片读取失败");
     blob = await response.blob();
   }
-  const mime = blob.type.split(";")[0] || "image/png";
+  const rawMime = blob.type.split(";")[0];
+  // OSS 等对象存储偶尔返回 application/octet-stream，按后缀兜底识别图片类型。
+  const mime =
+    rawMime && /^image\/[\w.+-]+$/i.test(rawMime)
+      ? rawMime
+      : (inferMimeFromUrl(url) ?? "image/png");
   if (!/^image\/[\w.+-]+$/i.test(mime) || !blob.size) throw new Error("图片格式无效");
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const chunks: string[] = [];

@@ -1,7 +1,11 @@
 import type { PreviewSource } from "../../types.js";
+import type { PptxPresentation } from "../types.js";
+import { exportPptx } from "./exportPptx.js";
+import type { AssetRegistry } from "./normalize.js";
+import { normalizePresentation } from "./normalize.js";
 import { pptxBlob } from "./source.js";
 
-export function resolveDownloadName(source: PreviewSource, fileName?: string) {
+export function resolveDownloadName(source?: PreviewSource, fileName?: string) {
   if (fileName) return fileName;
   if (source instanceof File && source.name) return source.name;
   if (typeof source === "string" && !/^(blob|data):/i.test(source)) {
@@ -15,8 +19,20 @@ export function resolveDownloadName(source: PreviewSource, fileName?: string) {
   return "presentation.pptx";
 }
 
-export function downloadPptx(buffer: ArrayBuffer, source: PreviewSource, fileName?: string) {
+export function downloadPptx(buffer: ArrayBuffer, source?: PreviewSource, fileName?: string) {
   downloadBlob(pptxBlob(buffer), resolveDownloadName(source, fileName), source);
+}
+
+export async function exportAndDownloadPptx(
+  presentation: PptxPresentation,
+  assets: AssetRegistry,
+  source?: PreviewSource,
+  fileName?: string,
+) {
+  const { blob } = await exportPptx(normalizePresentation(presentation), assets);
+  const name = resolveDownloadName(source, fileName);
+  const outputName = /\.pptx$/i.test(name) ? name : `${name}.pptx`;
+  downloadBlob(blob, outputName);
 }
 
 export function downloadBlob(blob: Blob, name: string, source?: PreviewSource) {

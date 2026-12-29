@@ -57,6 +57,7 @@ function* hits(elements: EditableElement[], point: Point, scale: number) {
   const margin = (length: number) => (length * scale < 12 ? 6 : 3) / scale;
   for (let index = elements.length - 1; index >= 0; index--) {
     const item = elements[index];
+    if (item.locked) continue;
     const { x, y } = edgeDistance(item, point);
     if (x > margin(item.width) || y > margin(item.height)) continue;
     const fallback = Math.max(x, y) < -3 / scale && emptyFrame(item);

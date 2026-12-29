@@ -63,7 +63,8 @@ export function PptxSidebar({ container, presentation, slide, onNavigate, onClos
     return (
       <PptxThumbnailItem
         key={slideId ?? index}
-        actions={workspace && slideId ? { pages: workspace.pages, slideId } : undefined}
+        pages={workspace?.pages}
+        slideId={slideId}
         presentation={presentation}
         number={index + 1}
         active={slide === index + 1}

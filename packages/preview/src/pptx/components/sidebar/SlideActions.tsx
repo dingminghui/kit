@@ -1,10 +1,11 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, Loader2, Sparkles, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { ToolbarButton } from "../../../components/ui/ToolbarButton.js";
 import { cn } from "../../../utils/cn.js";
 import type { usePptxPages } from "../../hooks/usePptxPages.js";
+import { usePptxWorkspace } from "../editor/PptxEditorProvider.js";
 
 export interface SlideActionsProps {
   slideId: string;
@@ -23,6 +24,8 @@ export function SlideActions({
   pages,
   children,
 }: SlideActionsProps) {
+  const workspace = usePptxWorkspace();
+  const isRegenerating = workspace?.regeneratingId === slideId;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: slideId,
   });
@@ -47,9 +50,20 @@ export function SlideActions({
         className={cn(
           "absolute right-1 bottom-1 flex rounded-md border border-border bg-popover text-popover-foreground shadow-sm",
           !active &&
+            !isRegenerating &&
             "pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100",
         )}
       >
+        {workspace?.canRegenerate && (
+          <ToolbarButton
+            className="size-6 min-w-6 p-0"
+            disabled={Boolean(workspace.regeneratingId)}
+            label={`AI 重生成第 ${index + 1} 页`}
+            onClick={() => void workspace.regenerateSlide(index)}
+          >
+            {isRegenerating ? <Loader2 className="animate-spin" /> : <Sparkles />}
+          </ToolbarButton>
+        )}
         <ToolbarButton
           className="size-6 min-w-6 p-0"
           label={`复制第 ${index + 1} 页`}

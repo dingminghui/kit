@@ -1,13 +1,14 @@
-import type { KeyboardEvent } from "react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useImperativeHandle, useRef, useState } from "react";
 import { isDrawerContainer } from "../../components/ui/SidebarDrawer.js";
 import type { PreviewSource } from "../../types.js";
 import type { PptxEditorStore } from "../hooks/usePptxEditorStore.js";
 import { usePptxEditorStore } from "../hooks/usePptxEditorStore.js";
 import { usePptxSearch } from "../hooks/usePptxSearch.js";
+import { usePptxViewerKeys } from "../hooks/usePptxViewerKeys.js";
 import { usePptxViewport } from "../hooks/usePptxViewport.js";
 import type { PptxPresentation, PptxPreviewProps } from "../types.js";
-import { downloadPptx } from "../utils/actions.js";
+import { downloadPptx, exportAndDownloadPptx } from "../utils/actions.js";
+import { exportPptx } from "../utils/exportPptx.js";
 import type { AssetRegistry } from "../utils/normalize.js";
 import { clamp } from "../utils/source.js";
 import { PptxPropertyPanel } from "./editor/panel/PptxPropertyPanel.js";
@@ -19,9 +20,9 @@ import { PptxSidebar } from "./sidebar/PptxSidebar.js";
 import { PptxToolbar } from "./toolbar/PptxToolbar.js";
 
 interface ViewerProps extends PptxPreviewProps {
-  source: PreviewSource;
+  source?: PreviewSource;
   assets: AssetRegistry;
-  buffer: ArrayBuffer;
+  buffer?: ArrayBuffer;
   presentation: PptxPresentation;
 }
 
@@ -31,7 +32,22 @@ export function PptxViewer(props: ViewerProps) {
 }
 
 function EditableViewer(props: ViewerProps) {
-  const editor = usePptxEditorStore(props.presentation, props.onDirtyChange);
+  const editor = usePptxEditorStore(
+    props.presentation,
+    props.onDirtyChange,
+    props.onPresentationChange,
+  );
+  useImperativeHandle(
+    props.editorRef,
+    () => ({
+      appendSlide: editor.appendSlide,
+      replaceSlide: editor.replaceSlide,
+      getPresentation: () => editor.presentation,
+      markSaved: editor.markSaved,
+      exportPptx: () => exportPptx(editor.presentation, props.assets),
+    }),
+    [editor.appendSlide, editor.markSaved, editor.presentation, editor.replaceSlide, props.assets],
+  );
   return (
     <Viewer
       {...props}
@@ -48,6 +64,7 @@ function Viewer({
   source,
   fileName,
   onExport,
+  onRegenerateSlide,
   buffer,
   presentation,
   defaultSidebarOpen = false,
@@ -80,8 +97,15 @@ function Viewer({
   });
   const { viewport, slide, navigate, goPrev, goNext, scale } = view;
   const search = usePptxSearch(presentation.slideTexts, viewMode, view);
-
-  const list = { viewport, presentation, slide, viewMode, scale };
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const handleKeyDown = usePptxViewerKeys({
+    numSlides,
+    searchInput,
+    openSearch,
+    goPrev,
+    goNext,
+    navigate,
+  });
 
   function closeSearch() {
     search.changeQuery("");
@@ -100,45 +124,13 @@ function Viewer({
     [navigate],
   );
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.defaultPrevented || event.nativeEvent.isComposing) return;
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
-      event.preventDefault();
-      setSearchOpen(true);
-      searchInput.current?.focus();
-      searchInput.current?.select();
+  const handleDownload = useCallback(() => {
+    if (buffer) {
+      downloadPptx(buffer, source, fileName);
       return;
     }
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const target = event.target;
-    if (
-      target instanceof HTMLElement &&
-      (target.isContentEditable ||
-        target.closest(
-          'input,textarea,select,video,audio,[contenteditable]:not([contenteditable="false"])',
-        ))
-    )
-      return;
-    switch (event.key) {
-      case "ArrowLeft":
-      case "PageUp":
-        goPrev();
-        break;
-      case "ArrowRight":
-      case "PageDown":
-        goNext();
-        break;
-      case "Home":
-        navigate(1);
-        break;
-      case "End":
-        navigate(numSlides);
-        break;
-      default:
-        return;
-    }
-    event.preventDefault();
-  }
+    void exportAndDownloadPptx(presentation, assets, source, fileName);
+  }, [assets, buffer, fileName, presentation, source]);
 
   const content = (
     <div
@@ -173,7 +165,7 @@ function Viewer({
             setFitMode("custom");
             setZoom(clamp(value, minScale, maxScale));
           }}
-          onDownload={() => downloadPptx(buffer, source, fileName)}
+          onDownload={handleDownload}
         />
       )}
       {searchOpen && <PptxSearchBar input={searchInput} search={search} onClose={closeSearch} />}
@@ -188,7 +180,13 @@ function Viewer({
           />
         )}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <PptxSlideList {...list} />
+          <PptxSlideList
+            viewport={viewport}
+            presentation={presentation}
+            slide={slide}
+            viewMode={viewMode}
+            scale={scale}
+          />
           {editor && <PptxNotesBar />}
         </div>
         {editor && <PptxPropertyPanel />}
@@ -201,6 +199,7 @@ function Viewer({
       source={source}
       fileName={fileName}
       onExport={onExport}
+      onRegenerateSlide={onRegenerateSlide}
       editor={editor}
       assets={assets}
       view={view}

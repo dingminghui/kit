@@ -6,7 +6,8 @@ import type { SlideActionsProps } from "./SlideActions.js";
 import { SlideActions } from "./SlideActions.js";
 
 interface ThumbnailProps {
-  actions?: Pick<SlideActionsProps, "pages" | "slideId">;
+  pages?: SlideActionsProps["pages"];
+  slideId?: string;
   presentation: PptxPresentation;
   number: number;
   active: boolean;
@@ -16,7 +17,8 @@ interface ThumbnailProps {
 const width = 136;
 
 export const PptxThumbnailItem = memo(function PptxThumbnailItem({
-  actions,
+  pages,
+  slideId,
   presentation,
   number,
   active,
@@ -58,9 +60,15 @@ export const PptxThumbnailItem = memo(function PptxThumbnailItem({
       {number}
     </button>
   );
-  if (!actions) return thumbnail;
+  if (!pages || !slideId) return thumbnail;
   return (
-    <SlideActions {...actions} count={slides.length} index={number - 1} active={active}>
+    <SlideActions
+      pages={pages}
+      slideId={slideId}
+      count={slides.length}
+      index={number - 1}
+      active={active}
+    >
       {thumbnail}
     </SlideActions>
   );

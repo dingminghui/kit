@@ -2,9 +2,16 @@ import type { Fill, PatternFill } from "pptxtojson";
 import type { CSSProperties } from "react";
 import { clamp } from "./source.js";
 
+function isSafeImageUrl(url?: string) {
+  if (!url) return false;
+  if (url.startsWith("blob:") || url.startsWith("data:image/")) return true;
+  if (url.startsWith("https://") || url.startsWith("http://")) return true;
+  return url.startsWith("/") && !url.startsWith("//");
+}
+
 export function imageSource(blob?: string, base64?: string) {
-  if (blob?.startsWith("blob:")) return blob;
-  if (base64?.startsWith("data:image/")) return base64;
+  if (isSafeImageUrl(blob)) return blob;
+  if (isSafeImageUrl(base64)) return base64;
 }
 
 function patternTile({ type, foregroundColor, backgroundColor }: PatternFill["value"]) {

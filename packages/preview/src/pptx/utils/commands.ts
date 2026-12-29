@@ -182,6 +182,13 @@ function updateSlide(slide: EditableSlide, command: EditorCommand, version: numb
         siblings.map((item) => (item.uid === command.uid ? patch(item, command.props) : item)),
       );
       break;
+    case "SET_ELEMENT_LOCKED":
+      elements = updateTree(items, (siblings) =>
+        siblings.map((item) =>
+          item.uid === command.uid ? patch(item, { locked: command.locked }) : item,
+        ),
+      );
+      break;
     case "UPDATE_ELEMENTS_GEOMETRY": {
       const byId = new Map(command.updates.map((update) => [update.uid, update]));
       elements = updateTree(items, (siblings) =>
@@ -222,8 +229,17 @@ export function applyCommand(
       slides.splice(index, 1);
       texts.splice(index, 1);
       break;
+    case "REPLACE_SLIDE": {
+      const replacement = normalizeSlide(
+        { ...command.slide, slideId: current.slideId },
+        current.slideId,
+      );
+      slides[index] = replacement;
+      texts[index] = extractSlideText(replacement);
+      break;
+    }
     case "DUPLICATE_SLIDE":
-      slides.splice(index + 1, 0, normalizeSlide(current, slideId));
+      slides.splice(index + 1, 0, normalizeSlide({ ...current, slideId: undefined }, slideId));
       texts.splice(index + 1, 0, texts[index]);
       break;
     case "REORDER_SLIDE": {

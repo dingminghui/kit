@@ -1,10 +1,27 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { PreviewSource } from "../../types.js";
 import { cn } from "../../utils/cn.js";
 import { usePptxDocument } from "../hooks/usePptxDocument.js";
-import type { PptxPreviewProps } from "../types.js";
+import type { PptxPresentation, PptxPreviewProps } from "../types.js";
+import { AssetRegistry } from "../utils/normalize.js";
 import { PptxEmptyState, PptxErrorState, PptxLoadingState } from "./PptxStatus.js";
 import { PptxViewer } from "./PptxViewer.js";
+
+function renderPreviewContent(props: PptxPreviewProps, loadKey: number, reload: () => void) {
+  if (props.presentation) {
+    return (
+      <PptxJsonDocument
+        key={props.documentKey ?? "json-document"}
+        {...props}
+        presentation={props.presentation}
+      />
+    );
+  }
+  if (props.source) {
+    return <PptxDocument {...props} key={loadKey} source={props.source} onRetry={reload} />;
+  }
+  return <PptxEmptyState />;
+}
 
 export function PptxPreview(props: PptxPreviewProps) {
   const { source, className, httpHeaders, withCredentials = false } = props;
@@ -22,13 +39,17 @@ export function PptxPreview(props: PptxPreviewProps) {
         className,
       )}
     >
-      {source ? (
-        <PptxDocument {...props} key={load.key} source={source} onRetry={reload} />
-      ) : (
-        <PptxEmptyState />
-      )}
+      {renderPreviewContent(props, load.key, reload)}
     </div>
   );
+}
+
+function PptxJsonDocument(props: PptxPreviewProps & { presentation: PptxPresentation }) {
+  const { presentation } = props;
+  const [assets] = useState(() => new AssetRegistry(presentation));
+  useEffect(() => () => assets.dispose(), [assets]);
+  if (!presentation.slides.length) return <PptxLoadingState />;
+  return <PptxViewer {...props} assets={assets} presentation={presentation} />;
 }
 
 type PptxDocumentProps = PptxPreviewProps & { source: PreviewSource; onRetry: () => void };
