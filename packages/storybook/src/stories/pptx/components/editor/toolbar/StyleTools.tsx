@@ -3,7 +3,11 @@ import {
   AlignVerticalJustifyCenter,
   AlignVerticalJustifyEnd,
   AlignVerticalJustifyStart,
+  Crop,
+  ImageUp,
+  RotateCcw,
 } from "lucide-react";
+import { useRef } from "react";
 import { ToolbarButton } from "../../../../../components/ui/ToolbarButton.js";
 import type { EditorProps } from "../Toolbar.js";
 import { applyHexAlpha, extractHexAlpha, toHexColor } from "./color.js";
@@ -27,6 +31,7 @@ function readFillAlpha(item: Extract<EditableElement, { type: "text" | "shape" }
 }
 
 export function StyleTools({ editor }: EditorProps) {
+  const replaceInput = useRef<HTMLInputElement>(null);
   const single = editor.selectedElements.length === 1 ? editor.selectedElements[0] : undefined;
   if (!isStylable(single)) {
     return <span className="text-xs text-secondary">选择单个元素可调整填充、边框与垂直对齐</span>;
@@ -34,9 +39,27 @@ export function StyleTools({ editor }: EditorProps) {
 
   const disabled = !!single.locked;
   const isTextOrShape = single.type === "text" || single.type === "shape";
+  const isImage = single.type === "image";
   const borderWidth = single.borderWidth ?? 0;
   const borderType = single.borderType ?? "solid";
   const borderColor = toHexColor(single.borderColor, "#334155");
+
+  async function replaceSelectedImage(file: File) {
+    if (!single || single.type !== "image") return;
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      editor.replaceImage(
+        single.uid,
+        { url, width: img.naturalWidth, height: img.naturalHeight },
+        "keep-box",
+      );
+    } catch {
+      URL.revokeObjectURL(url);
+    }
+  }
 
   return (
     <div className="cluster flex-wrap gap-2">
@@ -150,6 +173,50 @@ export function StyleTools({ editor }: EditorProps) {
             aria-pressed={single.vAlign === "down"}
             onClick={() => editor.updateElementProps(single.uid, { vAlign: "down" })}
           />
+        </div>
+      )}
+      {isImage && (
+        <div className="cluster border-l border-border pl-2">
+          <input
+            ref={replaceInput}
+            type="file"
+            hidden
+            accept="image/*"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void replaceSelectedImage(file);
+              e.target.value = "";
+            }}
+          />
+          <ToolbarButton
+            label="替换图片"
+            icon={ImageUp}
+            disabled={disabled}
+            onClick={() => replaceInput.current?.click()}
+          >
+            替换
+          </ToolbarButton>
+          <ToolbarButton
+            label="裁切图片"
+            icon={Crop}
+            disabled={disabled}
+            aria-pressed={editor.cropElementId === single.uid}
+            onClick={() =>
+              editor.cropElementId === single.uid
+                ? editor.finishImageCrop(true)
+                : editor.startImageCrop(single.uid)
+            }
+          >
+            {editor.cropElementId === single.uid ? "完成裁切" : "裁切"}
+          </ToolbarButton>
+          {single.rect && (
+            <ToolbarButton
+              label="重置裁切"
+              icon={RotateCcw}
+              disabled={disabled}
+              onClick={() => editor.setImageCrop(single.uid, undefined)}
+            />
+          )}
         </div>
       )}
     </div>

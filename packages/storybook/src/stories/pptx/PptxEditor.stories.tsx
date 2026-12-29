@@ -1,10 +1,11 @@
-import type { AssetRegistry, PptxPresentation } from "@kit/pptx";
+import type { AssetRegistry, PptxFitMode, PptxPresentation } from "@kit/pptx";
 import { PptxEditorCanvas, usePptxDocument, usePptxEditor } from "@kit/pptx";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { PanelLeft, PanelRight, PanelsTopLeft } from "lucide-react";
+import { Maximize2, PanelLeft, PanelRight, PanelsTopLeft } from "lucide-react";
 import { useState } from "react";
 import { Heading, SamplePicker } from "../../components/Workbench.js";
 import { ToolbarButton } from "../../components/ui/ToolbarButton.js";
+import { ContextMenu, type ContextMenuState } from "./components/editor/ContextMenu.js";
 import { Inspector } from "./components/editor/Inspector.js";
 import { Slides } from "./components/editor/Slides.js";
 import { ExportButton, Toolbar } from "./components/editor/Toolbar.js";
@@ -70,6 +71,9 @@ function Editor({
   const [right, setRight] = useState(
     () => typeof window === "undefined" || window.innerWidth >= 620,
   );
+  const [fitMode, setFitMode] = useState<PptxFitMode>("fit-page");
+  const [scale, setScale] = useState<number | undefined>(undefined);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const slide = editor.activeSlide;
   const title = file === DECK_FINAL_FILE ? DECK_FINAL_TITLE : file;
   return (
@@ -84,6 +88,18 @@ function Editor({
           disabled={!editor.isDirty && !editor.editingElementId}
           onClick={() => editor.markSaved()}
         />
+        {fitMode === "custom" && scale !== undefined && (
+          <ToolbarButton
+            label="恢复适应页面"
+            icon={Maximize2}
+            onClick={() => {
+              setFitMode("fit-page");
+              setScale(undefined);
+            }}
+          >
+            {Math.round(scale * 100)}%
+          </ToolbarButton>
+        )}
         <div className="cluster ml-auto">
           <ToolbarButton
             label="幻灯片列表"
@@ -105,8 +121,27 @@ function Editor({
         {left && <Slides editor={editor} />}
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="stage m-5">
-            <PptxEditorCanvas className="size-full" editor={editor} fitMode="fit-page" />
+            <PptxEditorCanvas
+              className="size-full"
+              editor={editor}
+              fitMode={fitMode}
+              scale={scale}
+              onScaleChange={(next) => {
+                setFitMode("custom");
+                setScale(next);
+              }}
+              onElementContextMenu={(element, event) => {
+                if (!editor.selectedIds.includes(element.uid)) {
+                  editor.selectElements([element.uid]);
+                }
+                setContextMenu({ x: event.clientX, y: event.clientY, element });
+              }}
+              onCanvasContextMenu={(event) => {
+                setContextMenu({ x: event.clientX, y: event.clientY });
+              }}
+            />
           </div>
+          <ContextMenu menu={contextMenu} editor={editor} onClose={() => setContextMenu(null)} />
           {slide && (
             <label className="flex shrink-0 flex-col gap-1 border-t border-border bg-card p-3 text-xs text-secondary">
               演讲者备注

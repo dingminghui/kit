@@ -76,7 +76,7 @@ packages/
 
 - 工具栏、侧栏、搜索条、属性面板和状态提示均由 Storybook 宿主实现。示例只从各包公共入口导入。
 - 使用 Node 22.12 及以上版本运行 `pnpm storybook` 和 `pnpm build-storybook`，在开发服务和静态产物中分别核对 `/samples/<format>/` 资源、PDF Worker 与实际交互。
-- PPTX 续页使用流式追加，单页重生成使用 `replaceSlide`。验收时检查正在编辑的页面与撤销记录，内联格式工具所在容器需保留 `data-pptx-keep-text-edit`。
+- PPTX 续页使用流式追加，单页重生成使用 `replaceSlide`。验收时检查正在编辑的页面与撤销记录，内联格式工具所在容器需保留 `data-pptx-keep-text-edit`；同时核对表格单元格编辑/行列增删、图片裁切与替换、右键菜单、导出降级报告及全屏放映模式。
 - 样式统一基于 **Tailwind CSS v4 + shadcn 语义变量**（`bg-background`、`bg-card`、`bg-popover`、`text-foreground`、`border-border` 等），避免硬编码颜色值。
 - 图标统一使用 `lucide-react`。
 - 工具栏按钮使用统一的 `ToolbarButton` 组件，保证一致的尺寸、状态样式与无障碍属性。

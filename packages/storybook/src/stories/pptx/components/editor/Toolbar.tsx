@@ -1,31 +1,49 @@
-import type { PptxEditorController } from "@kit/pptx";
-import { Download, Redo2, Undo2 } from "lucide-react";
-import { useState } from "react";
+import type { PptxEditorController, PptxExportWarning } from "@kit/pptx";
+import { AlertTriangle, Download, Redo2, Undo2 } from "lucide-react";
+import { useRef, useState } from "react";
 import { ToolbarButton } from "../../../../components/ui/ToolbarButton.js";
+import { ExportReport } from "./export/ExportReport.js";
 import { ArrangeTools } from "./toolbar/ArrangeTools.js";
 import { InsertTools } from "./toolbar/InsertTools.js";
 import { StyleTools } from "./toolbar/StyleTools.js";
+import { TableTools } from "./toolbar/TableTools.js";
 import { TextTools } from "./toolbar/TextTools.js";
 
 export type EditorProps = { editor: PptxEditorController };
 
 export function ExportButton({ editor }: EditorProps) {
-  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [warnings, setWarnings] = useState<PptxExportWarning[]>([]);
+  const [reportOpen, setReportOpen] = useState(false);
+  const triggerRef = useRef<HTMLDivElement>(null);
+
   async function download() {
-    setMessage("");
+    setError("");
     try {
-      const result = await editor.downloadPptx("山野来信.pptx");
-      if (result.warnings.length) setMessage(result.warnings[0].message);
+      const result = await editor.downloadPptx();
+      setWarnings(result.warnings);
+      setReportOpen(result.warnings.length > 0);
     } catch {
-      setMessage("导出失败，请重试");
+      setError("导出失败，请重试");
     }
   }
   return (
-    <div className="cluster">
-      {message && (
+    <div ref={triggerRef} className="cluster">
+      {error && (
         <span role="status" className="max-w-48 text-wrap text-danger">
-          {message}
+          {error}
         </span>
+      )}
+      {warnings.length > 0 && (
+        <ToolbarButton
+          icon={AlertTriangle}
+          label="查看导出提示"
+          aria-expanded={reportOpen}
+          aria-pressed={reportOpen}
+          onClick={() => setReportOpen((open) => !open)}
+        >
+          提示 ({warnings.length})
+        </ToolbarButton>
       )}
       <ToolbarButton
         icon={Download}
@@ -36,6 +54,14 @@ export function ExportButton({ editor }: EditorProps) {
       >
         {editor.isExporting ? "导出中" : "导出 .pptx"}
       </ToolbarButton>
+      {reportOpen && warnings.length > 0 && (
+        <ExportReport
+          editor={editor}
+          warnings={warnings}
+          anchorEl={triggerRef.current}
+          onClose={() => setReportOpen(false)}
+        />
+      )}
     </div>
   );
 }
@@ -66,6 +92,7 @@ export function Toolbar({ editor }: EditorProps) {
       <div className="bar bg-muted/40" data-pptx-keep-text-edit="">
         <TextTools editor={editor} />
         <StyleTools editor={editor} />
+        <TableTools editor={editor} />
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import {
   ImagePlus,
   RectangleHorizontal,
   SquareRoundCorner,
+  Table2,
   Triangle,
   Type,
 } from "lucide-react";
@@ -84,6 +85,11 @@ export function InsertTools({ editor }: EditorProps) {
           }}
         />
       ))}
+      <ToolbarButton
+        label="插入表格"
+        icon={Table2}
+        onClick={() => editor.insertTable(3, 3, { name: "表格" })}
+      />
       <ImagePicker editor={editor} />
     </div>
   );

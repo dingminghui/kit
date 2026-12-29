@@ -1,6 +1,9 @@
 import type { PptxPresentation, PptxSlideData } from "@kit/pptx";
 import { PptxSlide } from "@kit/pptx";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+
+const THUMB_WIDTH = 140;
+
 export function SlideThumb({
   slide,
   doc,
@@ -8,6 +11,7 @@ export function SlideThumb({
   active,
   go,
   visibleElementIds,
+  fontMap,
 }: {
   slide: PptxSlideData;
   doc: PptxPresentation;
@@ -15,11 +19,33 @@ export function SlideThumb({
   active: boolean;
   go: () => void;
   visibleElementIds?: ReadonlySet<string>;
+  fontMap?: Record<string, string>;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
+  const [inView, setInView] = useState(() => active || typeof IntersectionObserver === "undefined");
+
   useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: "nearest" });
   }, [active]);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) setInView(entry.isIntersecting);
+      },
+      { rootMargin: "240px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const scale = THUMB_WIDTH / doc.size.width;
+  const thumbHeight = doc.size.height * scale;
+  const mounted = inView || active;
+
   return (
     <button
       ref={ref}
@@ -28,15 +54,25 @@ export function SlideThumb({
       aria-current={active ? "page" : undefined}
       onClick={go}
     >
-      <PptxSlide
-        slide={slide}
-        slideNumber={page}
-        size={doc.size}
-        themeColors={doc.themeColors}
-        scale={140 / doc.size.width}
-        interactive={false}
-        visibleElementIds={visibleElementIds}
-      />
+      {mounted ? (
+        <PptxSlide
+          slide={slide}
+          slideNumber={page}
+          size={doc.size}
+          themeColors={doc.themeColors}
+          scale={scale}
+          interactive={false}
+          visibleElementIds={visibleElementIds}
+          fontMap={fontMap}
+        />
+      ) : (
+        <div
+          data-thumbnail=""
+          data-pptx-placeholder=""
+          className="bg-muted border-border shrink-0 border"
+          style={{ width: THUMB_WIDTH, height: thumbHeight }}
+        />
+      )}
       <span>第 {page} 页</span>
     </button>
   );
