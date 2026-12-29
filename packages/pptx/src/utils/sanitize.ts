@@ -60,7 +60,41 @@ const textStyles = new Set([
   "word-break",
 ]);
 
-function cleanText(html: string, wrap = true) {
+export const PPTX_SINGLE_LINE_HEIGHT = 1.2;
+export const TEXT_RENDER_SCALE = 2;
+
+export interface SanitizeHtmlOptions {
+  adjustLineHeight?: boolean;
+  lengthScale?: number;
+}
+
+function formatCssNumber(value: number) {
+  return String(Number(value.toFixed(3)));
+}
+
+export function adjustUnitlessLineHeight(value: string) {
+  const trimmed = value.trim();
+  if (!/^\d*\.?\d+$/.test(trimmed)) return value;
+  const parsed = Number.parseFloat(trimmed);
+  if (!Number.isFinite(parsed) || parsed <= 0) return value;
+  return formatCssNumber(parsed * PPTX_SINGLE_LINE_HEIGHT);
+}
+
+export function normalizeCssLengths(css: string, scale: number) {
+  // 画布把一个文档点映射到一个 CSS 像素，富文本也使用相同的比例；
+  // 只读文本层在启用高倍率逻辑画布时按比例放大 px 长度，再由外层等比缩放以绕过浏览器最小字号限制。
+  const normalized = css.replace(/(\d)pt\b/gi, "$1px");
+  if (scale === 1) return normalized;
+  return normalized.replace(/(-?\d*\.?\d+)px\b/gi, (_, raw: string) => {
+    const parsed = Number.parseFloat(raw);
+    if (!Number.isFinite(parsed)) return `${raw}px`;
+    return `${formatCssNumber(parsed * scale)}px`;
+  });
+}
+
+function cleanText(html: string, wrap = true, options?: SanitizeHtmlOptions) {
+  const adjustLineHeight = options?.adjustLineHeight ?? false;
+  const lengthScale = options?.lengthScale ?? 1;
   const purified = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: allowedTags,
     ALLOWED_ATTR: allowedAttrs,
@@ -78,9 +112,12 @@ function cleanText(html: string, wrap = true) {
       if (!style.marginTop) style.marginTop = "0";
       if (!style.marginBottom) style.marginBottom = "0";
     }
+    if (adjustLineHeight && style.lineHeight) {
+      // PowerPoint 的百分比单倍行距按字体自然行高计算，与 CSS 的 1em 不同。
+      style.lineHeight = adjustUnitlessLineHeight(style.lineHeight);
+    }
     if (!wrap && style.whiteSpace) style.whiteSpace = "pre";
-    // 画布把一个文档点映射到一个 CSS 像素，富文本也使用相同的比例。
-    const css = style.cssText.replace(/(\d)pt\b/gi, "$1px");
+    const css = normalizeCssLengths(style.cssText, lengthScale);
     if (css) node.setAttribute("style", css);
     else node.removeAttribute("style");
     if (node.tagName === "A") {
@@ -97,10 +134,28 @@ function cleanText(html: string, wrap = true) {
   return template;
 }
 
-export function sanitizeHtml(html: string, wrap = true) {
+export function detectNoWrapAlign(html: string): "center" | "flex-end" | undefined {
+  if (!html) return undefined;
+  const aligns = new Set<string>();
+  const blockPattern = /<(?:p|div)\b[^>]*>/gi;
+  for (const match of html.matchAll(blockPattern)) {
+    const tag = match[0];
+    const styleAlign = /text-align\s*:\s*([a-z-]+)/i.exec(tag)?.[1]?.toLowerCase();
+    const attrAlign = /\balign\s*=\s*["']?([a-z-]+)["']?/i.exec(tag)?.[1]?.toLowerCase();
+    const value = styleAlign ?? attrAlign;
+    if (value) aligns.add(value);
+  }
+  if (aligns.size !== 1) return undefined;
+  const [only] = aligns;
+  if (only === "center") return "center";
+  if (only === "right" || only === "end") return "flex-end";
+  return undefined;
+}
+
+export function sanitizeHtml(html: string, wrap = true, options?: SanitizeHtmlOptions) {
   if (typeof DOMParser === "undefined")
     return extractPlainText(html).replaceAll("&", "&amp;").replaceAll("<", "&lt;");
-  return cleanText(html, wrap).innerHTML;
+  return cleanText(html, wrap, options).innerHTML;
 }
 
 export function extractPlainText(html: string) {

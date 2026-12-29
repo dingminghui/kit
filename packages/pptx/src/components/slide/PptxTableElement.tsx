@@ -59,7 +59,9 @@ export function PptxTableElement({ element }: { element: Table }) {
                   colSpan={cell.colSpan}
                   rowSpan={cell.rowSpan}
                   style={cellStyle(cell)}
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(cell.text) }}
+                  dangerouslySetInnerHTML={{
+                    __html: sanitizeHtml(cell.text, true, { adjustLineHeight: true }),
+                  }}
                 />
               );
             })}
