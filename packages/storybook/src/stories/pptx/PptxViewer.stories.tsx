@@ -10,6 +10,7 @@ import { SlideThumb } from "./components/SlideThumb.js";
 
 const files = [
   "deck_final.pptx",
+  "患者病例.pptx",
   "pg-3b1c70f630974227.pptx",
   "pg-62a3c68040d44f80.pptx",
   "pg-afc07cf74bab4635.pptx",
