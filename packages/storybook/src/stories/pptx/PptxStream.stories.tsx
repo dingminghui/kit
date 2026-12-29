@@ -1,19 +1,31 @@
 import { PptxEditorCanvas } from "@kit/pptx";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Presentation, Sparkles } from "lucide-react";
+import { FastForward, Play, Presentation, RotateCcw, Sparkles } from "lucide-react";
 import { Heading } from "../../components/Workbench.js";
 import { ToolbarButton } from "../../components/ui/ToolbarButton.js";
 import { History } from "./components/editor/Toolbar.js";
+import { AiCursorOverlay } from "./components/stream/AiCursorOverlay.js";
 import { Queue } from "./components/stream/Queue.js";
 import { Snapshot } from "./components/stream/Snapshot.js";
 import { useGeneration } from "./hooks/useGeneration.js";
 
 function StreamDemo() {
-  const generation = useGeneration();
-  const { editor, stream, events, message, loadingDeck, start } = generation;
+  const generation = useGeneration({ enableReveal: true, defaultAutoAdvance: true });
+  const {
+    editor,
+    stream,
+    reveal,
+    autoAdvance,
+    toggleAutoAdvance,
+    interruptAndEdit,
+    events,
+    message,
+    loadingDeck,
+    start,
+  } = generation;
   const idle = stream.status === "idle";
   const hint = idle
-    ? "点击「模拟流式生成」，将真实 deck_final.pptx（15 页）按流式协议逐页推送，第 1 页就绪后即可编辑"
+    ? "点击「模拟流式生成」，将真实 deck_final.pptx（15 页）逐页流式推送，每页元素逐块显现并伴随 AI 鼠标跟随与自动翻页；点击画布或切换页面会立即打断并关闭自动翻页"
     : "正在绘制第一页…";
   return (
     <main className="studio">
@@ -26,6 +38,24 @@ function StreamDemo() {
         >
           {loadingDeck ? "正在解析素材…" : "模拟流式生成"}
         </ToolbarButton>
+        <ToolbarButton
+          label="自动翻页"
+          icon={Play}
+          aria-pressed={autoAdvance}
+          onClick={toggleAutoAdvance}
+        >
+          {autoAdvance ? "自动翻页：开" : "自动翻页：关"}
+        </ToolbarButton>
+        {reveal.isPlaying && (
+          <ToolbarButton label="跳过当前页动画" icon={FastForward} onClick={reveal.skip}>
+            跳过入场
+          </ToolbarButton>
+        )}
+        {!reveal.isPlaying && editor.activeSlide && (
+          <ToolbarButton label="重播当前页逐块入场" icon={RotateCcw} onClick={reveal.replay}>
+            重播入场
+          </ToolbarButton>
+        )}
         <div className="ml-auto">
           <History editor={editor} />
         </div>
@@ -33,6 +63,9 @@ function StreamDemo() {
       <div className="bar text-xs text-secondary">
         <span role="status">{message}</span>
         <span className="ml-auto">
+          {reveal.isPlaying
+            ? `正在逐块绘制 ${reveal.step}/${reveal.totalSteps}（点击画布立即打断） · `
+            : ""}
           {editor.canUndo ? "可撤销" : "暂无撤销记录"} · {editor.numSlides} /{" "}
           {stream.totalSlides || 15} 页就绪
         </span>
@@ -41,7 +74,17 @@ function StreamDemo() {
         {!idle && <Queue generation={generation} />}
         <div className="stage m-5">
           {editor.activeSlide ? (
-            <PptxEditorCanvas className="size-full" editor={editor} fitMode="fit-page" />
+            <PptxEditorCanvas
+              className="size-full"
+              editor={editor}
+              fitMode="fit-page"
+              visibleElementIds={reveal.visibleElementIds}
+              enteringElementIds={reveal.enteringElementIds}
+              onCanvasPointerDown={interruptAndEdit}
+              renderOverlay={({ scale }) => (
+                <AiCursorOverlay cursor={reveal.cursor} scale={scale} />
+              )}
+            />
           ) : (
             <div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center text-secondary">
               <Presentation size={38} strokeWidth={1.4} />

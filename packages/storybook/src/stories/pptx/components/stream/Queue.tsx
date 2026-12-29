@@ -5,7 +5,7 @@ import { pageId } from "../../utils/deck.js";
 import { SlideThumb } from "../SlideThumb.js";
 
 export function Queue({ generation }: { generation: ReturnType<typeof useGeneration> }) {
-  const { editor, stream, retry, regenerate } = generation;
+  const { editor, stream, reveal, retry, regenerate, selectSlideManually } = generation;
   return (
     <aside className="rail">
       <h2 className="caption">
@@ -15,7 +15,8 @@ export function Queue({ generation }: { generation: ReturnType<typeof useGenerat
         const page = i + 1;
         const id = pageId(page);
         const slide = editor.presentation.slides.find((s) => s.slideId === id);
-        if (slide)
+        if (slide) {
+          const isCurrentRevealing = editor.activeSlideId === id && reveal.isPlaying;
           return (
             <div className="mb-2 text-center" key={id}>
               <SlideThumb
@@ -23,18 +24,26 @@ export function Queue({ generation }: { generation: ReturnType<typeof useGenerat
                 doc={editor.presentation}
                 page={page}
                 active={editor.activeSlideId === id}
-                go={() => editor.setActiveSlide(id)}
+                go={() => selectSlideManually(id)}
+                visibleElementIds={isCurrentRevealing ? reveal.visibleElementIds : undefined}
               />
-              <ToolbarButton
-                className="text-xs text-primary"
-                icon={Sparkles}
-                label={"第 " + page + " 页 AI 重生成"}
-                onClick={() => regenerate(page)}
-              >
-                AI 重生成
-              </ToolbarButton>
+              {isCurrentRevealing ? (
+                <span className="text-primary inline-block py-1 text-[11px]">
+                  绘制中 {reveal.step}/{reveal.totalSteps}
+                </span>
+              ) : (
+                <ToolbarButton
+                  className="text-xs text-primary"
+                  icon={Sparkles}
+                  label={"第 " + page + " 页 AI 重生成"}
+                  onClick={() => regenerate(page)}
+                >
+                  AI 重生成
+                </ToolbarButton>
+              )}
             </div>
           );
+        }
         const error = stream.failedSlides[i];
         if (error)
           return (
@@ -46,7 +55,7 @@ export function Queue({ generation }: { generation: ReturnType<typeof useGenerat
                 className="mt-1"
                 icon={RefreshCw}
                 label={`重试第 ${page} 页`}
-                onClick={retry}
+                onClick={() => retry(i)}
               >
                 重试
               </ToolbarButton>

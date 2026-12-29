@@ -16,27 +16,41 @@ interface ElementProps {
   editingId?: string | null;
   element: Element;
   themeColors: string[];
+  entering?: boolean;
 }
 
 export function ElementList({
   elements,
   editingId,
   themeColors,
+  visibleElementIds,
+  enteringElementIds,
 }: {
   elements: Element[];
   editingId?: string | null;
   themeColors: string[];
+  visibleElementIds?: ReadonlySet<string>;
+  enteringElementIds?: ReadonlySet<string>;
 }) {
   return [...elements]
     .sort((a, b) => a.order - b.order)
-    .map((element, index) => (
-      <PptxElementRenderer
-        editingId={editingId}
-        key={uidOf(element) ?? `${element.id}-${index}`}
-        element={element}
-        themeColors={themeColors}
-      />
-    ));
+    .filter((element) => {
+      if (!visibleElementIds) return true;
+      const uid = uidOf(element);
+      return !uid || visibleElementIds.has(uid);
+    })
+    .map((element, index) => {
+      const uid = uidOf(element);
+      return (
+        <PptxElementRenderer
+          editingId={editingId}
+          key={uid ?? `${element.id}-${index}`}
+          element={element}
+          themeColors={themeColors}
+          entering={Boolean(uid && enteringElementIds?.has(uid))}
+        />
+      );
+    });
 }
 
 function ElementContent({
@@ -79,6 +93,7 @@ export const PptxElementRenderer = memo(function PptxElementRenderer({
   element,
   editingId,
   themeColors,
+  entering,
 }: ElementProps) {
   const editing = !!editingId && editingId === uidOf(element);
   const { left, top, width, height } = element;
@@ -90,6 +105,7 @@ export const PptxElementRenderer = memo(function PptxElementRenderer({
     <div
       data-pptx-element={uidOf(element) ?? element.id}
       data-editing={editing || undefined}
+      data-pptx-entering={entering || undefined}
       style={{
         position: "absolute",
         left,

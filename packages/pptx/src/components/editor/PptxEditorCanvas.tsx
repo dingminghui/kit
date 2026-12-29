@@ -5,7 +5,16 @@ import { PptxSlide } from "../slide/PptxSlide.js";
 import { PptxCanvasOverlay } from "./PptxCanvasOverlay.js";
 
 export function PptxEditorCanvas(props: PptxEditorCanvasProps) {
-  const { editor, className, style, onCanvasContextMenu } = props;
+  const {
+    editor,
+    className,
+    style,
+    visibleElementIds,
+    enteringElementIds,
+    renderOverlay,
+    onCanvasPointerDown,
+    onCanvasContextMenu,
+  } = props;
   const {
     activeSlide,
     presentation: { size, themeColors },
@@ -22,6 +31,7 @@ export function PptxEditorCanvas(props: PptxEditorCanvasProps) {
       aria-label="幻灯片编辑区"
       tabIndex={0}
       onKeyDown={canvas.onKeyDown}
+      onPointerDownCapture={() => onCanvasPointerDown?.()}
       onContextMenu={(event) => {
         if (onCanvasContextMenu) {
           event.preventDefault();
@@ -49,8 +59,15 @@ export function PptxEditorCanvas(props: PptxEditorCanvasProps) {
             scale={scale}
             interactive={false}
             editingId={editor.editingElementId}
+            visibleElementIds={visibleElementIds}
+            enteringElementIds={enteringElementIds}
           />
           <PptxCanvasOverlay canvas={canvas} scale={scale} />
+          {renderOverlay && (
+            <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 20 }}>
+              {renderOverlay({ scale, size })}
+            </div>
+          )}
         </div>
       )}
     </div>

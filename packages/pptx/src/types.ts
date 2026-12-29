@@ -1,5 +1,5 @@
 import type { BaseElement, Group, Slide } from "pptxtojson";
-import type { CSSProperties, MouseEvent, Ref } from "react";
+import type { CSSProperties, MouseEvent, ReactNode, Ref } from "react";
 import type { EditableElement, PptxEditorController } from "./editor/types.js";
 
 export type PreviewSource = string | File | Blob | ArrayBuffer | Uint8Array;
@@ -105,8 +105,17 @@ export interface PptxViewerHandle {
   download(fileName?: string): Promise<void>;
   reload(): void;
 }
+export interface PptxCanvasOverlayContext {
+  scale: number;
+  size: PptxSize;
+}
+
 export interface PptxEditorCanvasProps extends PptxViewportProps {
   editor: PptxEditorController;
+  visibleElementIds?: ReadonlySet<string>;
+  enteringElementIds?: ReadonlySet<string>;
+  renderOverlay?: (context: PptxCanvasOverlayContext) => ReactNode;
+  onCanvasPointerDown?: () => void;
   onElementContextMenu?: (element: EditableElement, event: MouseEvent<HTMLDivElement>) => void;
   onCanvasContextMenu?: (event: MouseEvent<HTMLDivElement>) => void;
 }

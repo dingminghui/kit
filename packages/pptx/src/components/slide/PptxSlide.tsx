@@ -13,6 +13,8 @@ export interface PptxSlideProps {
   slideNumber?: number;
   interactive?: boolean;
   editingId?: string | null;
+  visibleElementIds?: ReadonlySet<string>;
+  enteringElementIds?: ReadonlySet<string>;
 }
 
 export const slideTypography = {
@@ -29,6 +31,8 @@ export function PptxSlide({
   slideNumber,
   interactive = true,
   editingId,
+  visibleElementIds,
+  enteringElementIds,
   scale = 1,
   className,
   style,
@@ -70,6 +74,8 @@ export function PptxSlide({
           editingId={editingId}
           elements={[...slide.layoutElements, ...slide.elements]}
           themeColors={themeColors}
+          visibleElementIds={visibleElementIds}
+          enteringElementIds={enteringElementIds}
         />
       </div>
     </div>

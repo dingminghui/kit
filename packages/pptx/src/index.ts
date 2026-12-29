@@ -6,6 +6,12 @@ export { PPTX_KEEP_TEXT_EDIT_ATTR } from "./editor/text.js";
 export { usePptxDocument } from "./hooks/usePptxDocument.js";
 export type { PptxDocumentState } from "./hooks/usePptxDocument.js";
 export { usePptxEditor } from "./hooks/usePptxEditor.js";
+export { usePptxReveal } from "./hooks/usePptxReveal.js";
+export type {
+  PptxRevealCursor,
+  PptxRevealState,
+  UsePptxRevealOptions,
+} from "./hooks/usePptxReveal.js";
 export { usePptxStream } from "./hooks/usePptxStream.js";
 export type { UsePptxStreamOptions } from "./hooks/usePptxStream.js";
 export type * from "./types.js";

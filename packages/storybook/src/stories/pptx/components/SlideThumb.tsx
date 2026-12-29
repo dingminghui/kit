@@ -7,12 +7,14 @@ export function SlideThumb({
   page,
   active,
   go,
+  visibleElementIds,
 }: {
   slide: PptxSlideData;
   doc: PptxPresentation;
   page: number;
   active: boolean;
   go: () => void;
+  visibleElementIds?: ReadonlySet<string>;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -33,6 +35,7 @@ export function SlideThumb({
         themeColors={doc.themeColors}
         scale={140 / doc.size.width}
         interactive={false}
+        visibleElementIds={visibleElementIds}
       />
       <span>第 {page} 页</span>
     </button>
