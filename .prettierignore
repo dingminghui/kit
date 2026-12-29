@@ -3,7 +3,8 @@ dist
 build
 coverage
 packages/create/src/templates
-packages/preview/playground/public/samples
+packages/storybook/public/samples
+storybook-static
 *.tsbuildinfo
 .tmp
 pnpm-lock.yaml

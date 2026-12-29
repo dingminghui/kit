@@ -8,6 +8,7 @@ export default [
       "**/node_modules/**",
       "**/dist/**",
       "**/build/**",
+      "**/storybook-static/**",
       "**/coverage/**",
       "**/templates/**",
       "**/*.tsbuildinfo",

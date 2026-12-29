@@ -1,0 +1,123 @@
+import type { MouseEvent, PointerEvent, RefObject } from "react";
+import { useLayoutEffect, useRef } from "react";
+import type { GeometryUpdate, PptxEditorCanvasProps } from "../types.js";
+import { canvasKeys } from "../utils/canvasKeys.js";
+import { toLogicalDelta } from "../utils/geometry.js";
+import { doubleClickTarget, resolveHit } from "../utils/gestures.js";
+import { groupScope } from "../utils/group.js";
+
+export function usePptxCanvasGestures(
+  props: PptxEditorCanvasProps,
+  scale: number,
+  viewport: RefObject<HTMLDivElement | null>,
+) {
+  const { editor } = props;
+  const {
+    activeSlide,
+    activeGroupPath,
+    selectedIds,
+    selectElements,
+    finishTextEdit,
+    cancelPreview,
+  } = editor;
+  const elements = activeSlide?.elements ?? [];
+  const overlay = useRef<HTMLDivElement>(null);
+  const transforming = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      transforming.current = false;
+      cancelPreview();
+    },
+    [editor.activeSlideId, scale, cancelPreview],
+  );
+  function position(event: MouseEvent) {
+    const rect = overlay.current!.getBoundingClientRect();
+    return toLogicalDelta({ x: event.clientX - rect.left, y: event.clientY - rect.top }, scale);
+  }
+  function hit(event: MouseEvent) {
+    return resolveHit(
+      elements,
+      groupScope(elements, activeGroupPath),
+      position(event),
+      scale,
+      event.altKey,
+    );
+  }
+  function focus() {
+    viewport.current?.focus({ preventScroll: true });
+  }
+  function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || !overlay.current) return;
+    if (event.target instanceof Element && event.target.closest(".moveable-control-box")) return;
+    focus();
+    const { scope, item } = hit(event);
+    const multi =
+      scope.parent?.uid === editor.activeGroup?.uid &&
+      (event.shiftKey || event.ctrlKey || event.metaKey);
+    if (!item) {
+      if (!multi) selectElements([], scope.path);
+    } else if (multi) {
+      const ids = selectedIds.includes(item.uid)
+        ? selectedIds.filter((id) => id !== item.uid)
+        : [...selectedIds, item.uid];
+      selectElements(ids, scope.path);
+    } else if (event.altKey || !selectedIds.includes(item.uid))
+      selectElements([item.uid], scope.path);
+  }
+  function doubleClick(event: MouseEvent<HTMLDivElement>) {
+    const target = doubleClickTarget(
+      elements,
+      groupScope(elements, activeGroupPath),
+      position(event),
+      scale,
+    );
+    if (!target) return;
+    if (target.editId) editor.startTextEdit(target.editId);
+    else selectElements(target.ids, target.path);
+  }
+  function contextMenu(event: MouseEvent<HTMLDivElement>) {
+    const { item } = hit(event);
+    if (item && props.onElementContextMenu) {
+      event.preventDefault();
+      event.stopPropagation();
+      props.onElementContextMenu(item, event);
+    }
+  }
+  function exitText() {
+    finishTextEdit();
+    focus();
+  }
+  function cancel() {
+    if (transforming.current || editor.isPreviewing) {
+      transforming.current = false;
+      cancelPreview();
+    } else if (editor.editingElementId) exitText();
+    else if (selectedIds.length) editor.clearSelection();
+    else editor.exitGroup();
+  }
+  return {
+    overlay,
+    transforming,
+    size: editor.presentation.size,
+    scopeItems: editor.scopeElements,
+    selected: editor.selectedElements,
+    selectedIds,
+    activeGroup: editor.activeGroup,
+    editingElementId: editor.editingElementId,
+    select: selectElements,
+    attachTextEditor: editor.attachTextEditor,
+    handlePointerDown,
+    doubleClick,
+    contextMenu,
+    exitText,
+    onKeyDown: canvasKeys(editor, cancel),
+    previewGeometry(updates: GeometryUpdate[]) {
+      if (transforming.current) editor.previewGeometry(updates);
+    },
+    commitTransform() {
+      transforming.current = false;
+      editor.commitTransform();
+    },
+  };
+}
+export type CanvasGestures = ReturnType<typeof usePptxCanvasGestures>;

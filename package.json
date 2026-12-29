@@ -19,6 +19,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "clean": "pnpm --filter './packages/*' clean && rm -rf node_modules",
+    "storybook": "pnpm --filter @kit/storybook storybook",
+    "build-storybook": "pnpm --filter @kit/storybook build-storybook",
     "changeset": "changeset",
     "version": "changeset version",
     "release": "pnpm build && changeset publish",

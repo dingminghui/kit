@@ -1,0 +1,77 @@
+import type { CSSProperties } from "react";
+import type { PptxSize, PptxSlideData } from "../../types.js";
+import { fillStyle } from "../../utils/fill.js";
+import { ElementList } from "./PptxElementRenderer.js";
+
+export interface PptxSlideProps {
+  scale?: number;
+  className?: string;
+  style?: CSSProperties;
+  slide: PptxSlideData;
+  size: PptxSize;
+  themeColors?: string[];
+  slideNumber?: number;
+  interactive?: boolean;
+  editingId?: string | null;
+}
+
+export const slideTypography = {
+  color: "black",
+  fontFamily: "Calibri, Arial, sans-serif",
+  fontSize: 12,
+  lineHeight: 1.2,
+};
+
+export function PptxSlide({
+  slide,
+  size,
+  themeColors = [],
+  slideNumber,
+  interactive = true,
+  editingId,
+  scale = 1,
+  className,
+  style,
+}: PptxSlideProps) {
+  return (
+    <div
+      className={className}
+      style={{
+        position: "relative",
+        overflow: "clip",
+        flexShrink: 0,
+        width: size.width * scale,
+        height: size.height * scale,
+        ...style,
+      }}
+      data-pptx-slide={slideNumber ?? 1}
+      data-scale={scale}
+      data-pptx-slide-id={slide.slideId}
+      inert={!interactive}
+    >
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          transformOrigin: "top left",
+          transform: `scale(${scale})`,
+          isolation: "isolate",
+          width: size.width,
+          height: size.height,
+          backgroundColor: "white",
+          ...slideTypography,
+          pointerEvents: interactive ? undefined : "none",
+          userSelect: interactive ? undefined : "none",
+        }}
+      >
+        <div style={{ position: "absolute", inset: 0, ...fillStyle(slide.fill) }} />
+        <ElementList
+          editingId={editingId}
+          elements={[...slide.layoutElements, ...slide.elements]}
+          themeColors={themeColors}
+        />
+      </div>
+    </div>
+  );
+}

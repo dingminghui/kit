@@ -53,22 +53,30 @@ Codex CLI 运行在本地受限沙箱（`workspace-exec` / `workspace-write`）�
 
 ### 2. 目录划分规范（拒绝平铺）
 
-功能模块（如 `packages/preview/src/<format>/`）应按职责细粒度拆分目录，不要将组件、Hook、工具函数全部平铺在模块根目录：
+五个独立的无样式受控包为 `@kit/image`、`@kit/pdf`、`@kit/docx`、`@kit/excel`、`@kit/pptx`。每个包通过自己的 `src/index.ts` 导出公共 API。格式包负责渲染、交互能力与事件通知，宿主通过受控属性、回调、句柄或编辑器控制器管理状态。
 
 ```text
-src/<module>/
-├── index.ts          # 子路径统一对外出口
-├── adapter.ts        # 适配器注册定义（如 pdfAdapter）
-├── types.ts          # 公开与内部 TypeScript 类型定义
-├── components/       # UI 组件（按职责拆分：容器、工具栏、视图、状态态等）
-├── hooks/            # 自定义 React Hooks
-└── utils/            # 纯函数、配置、浏览器动作等工具模块
+packages/
+├── <format>/src/
+│   ├── index.ts
+│   ├── types.ts
+│   ├── components/    # 格式渲染与交互
+│   ├── hooks/
+│   └── utils/
+└── storybook/
+    ├── .storybook/    # Storybook 11 与 Vite 配置
+    ├── public/samples/<format>/
+    └── src/
+        ├── components/ui/    # 宿主通用控件
+        ├── stories/<format>/ # 按职责拆分组件、Hook 和工具函数
+        └── styles.css
 ```
 
-可跨模块复用的基础 UI 组件（如 `ToolbarButton`）应沉淀到 `src/components/ui/` 中。
+### 3. UI 与交互规范（`@kit/storybook`）
 
-### 3. UI 与交互规范（`@kit/preview`）
-
+- 工具栏、侧栏、搜索条、属性面板和状态提示均由 Storybook 宿主实现。示例只从各包公共入口导入。
+- 使用 Node 22.12 及以上版本运行 `pnpm storybook` 和 `pnpm build-storybook`，在开发服务和静态产物中分别核对 `/samples/<format>/` 资源、PDF Worker 与实际交互。
+- PPTX 续页使用流式追加，单页重生成使用 `replaceSlide`。验收时检查正在编辑的页面与撤销记录，内联格式工具所在容器需保留 `data-pptx-keep-text-edit`。
 - 样式统一基于 **Tailwind CSS v4 + shadcn 语义变量**（`bg-background`、`bg-card`、`bg-popover`、`text-foreground`、`border-border` 等），避免硬编码颜色值。
 - 图标统一使用 `lucide-react`。
 - 工具栏按钮使用统一的 `ToolbarButton` 组件，保证一致的尺寸、状态样式与无障碍属性。

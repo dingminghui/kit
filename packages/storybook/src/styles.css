@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: #eff2f6;
+  --color-card: #fff;
+  --color-foreground: #172435;
+  --color-muted: #f4f6f9;
+  --color-secondary: #586779;
+  --color-border: #dfe4eb;
+  --color-primary: #1258cd;
+  --color-accent: #e7efff;
+  --color-danger: #b63039;
+  --color-match: #ffe178;
+  --color-current-match: #ff9b4a;
+}
+
+@layer components {
+  .studio {
+    @apply bg-background text-foreground flex h-dvh min-h-96 flex-col text-[13px] tabular-nums;
+    font-family: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .studio :focus-visible {
+    @apply outline-primary outline-2 -outline-offset-2;
+  }
+
+  .bar {
+    @apply border-border bg-card flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2;
+  }
+
+  .cluster {
+    @apply flex items-center gap-1;
+  }
+
+  .tool {
+    @apply hover:bg-muted inline-flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 font-medium transition-colors disabled:cursor-default disabled:opacity-35;
+  }
+
+  .tool[aria-pressed="true"] {
+    @apply bg-accent text-primary;
+  }
+
+  .primary {
+    @apply bg-primary text-card hover:bg-primary/90 px-3;
+  }
+
+  .field {
+    @apply border-border bg-card h-8 min-w-0 rounded-md border px-2;
+  }
+
+  .rail {
+    @apply border-border bg-card w-48 shrink-0 overflow-auto border-r p-3;
+  }
+
+  .caption {
+    @apply text-secondary mb-2 text-xs font-semibold tracking-wide;
+  }
+
+  .stage {
+    @apply relative min-h-0 min-w-0 flex-1;
+  }
+
+  .strip {
+    @apply border-border bg-card text-secondary flex shrink-0 items-center gap-4 overflow-x-auto whitespace-nowrap border-t px-4 py-2 text-xs;
+  }
+
+  .thumb {
+    @apply text-secondary hover:bg-muted flex w-full cursor-pointer flex-col items-center gap-2 rounded-lg border border-transparent py-2 text-xs;
+  }
+
+  .thumb[aria-current="page"] {
+    @apply border-primary bg-accent text-primary font-semibold;
+  }
+
+  .studio [data-pptx-slide],
+  .studio [data-thumbnail],
+  .studio .react-pdf__Page {
+    @apply shadow-sm;
+  }
+
+  .studio [data-viewer="excel"] {
+    --excel-selection: var(--color-primary);
+    --excel-match: var(--color-current-match);
+    --excel-grid-line: 1px solid var(--color-border);
+  }
+
+  .studio [data-pdf-match],
+  .studio [data-pptx-search],
+  .studio [data-docx-host]::part(match) {
+    background: var(--color-match);
+    color: inherit;
+  }
+
+  .studio [data-pdf-active-match],
+  .studio [data-pptx-search][data-active],
+  .studio [data-docx-host]::part(active-match) {
+    background: var(--color-current-match);
+    color: inherit;
+  }
+
+  .studio [data-pptx-viewer][data-view-mode="continuous"] > div {
+    @apply gap-4;
+  }
+
+  .basic :is(button, input) {
+    all: revert;
+  }
+}

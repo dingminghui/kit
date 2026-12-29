@@ -1,25 +1,25 @@
 # Kit
 
-pnpm workspace monorepo: **CLI** (`kit`) and a **Vite + React** project scaffold (`@kit/create`).
+Kit is a pnpm workspace with a CLI, a Vite + React scaffold, five independent headless React packages and a Storybook 11 workbench.
 
 ## Packages
 
-| Package  | Name          | Role                                             |
-| -------- | ------------- | ------------------------------------------------ |
-| CLI      | `@kit/cli`    | `kit` binary: `list`, `create`                   |
-| Scaffold | `@kit/create` | `kit create` — new Vite + React + TypeScript app |
+| Package      | Name             | Role                                                   |
+| ------------ | ---------------- | ------------------------------------------------------ |
+| CLI          | `@kit/cli`       | `kit` binary: `list`, `create`                         |
+| Scaffold     | `@kit/create`    | `kit create` — new Vite + React + TypeScript app       |
+| Image        | `@kit/image`     | Image transforms and pan gestures                      |
+| PDF          | `@kit/pdf`       | PDF rendering, thumbnails, search and outlines         |
+| Word         | `@kit/docx`      | DOCX rendering, heading navigation and search          |
+| Spreadsheet  | `@kit/excel`     | XLSX and CSV grids, sheets, selection and copy         |
+| Presentation | `@kit/pptx`      | Slides, editing, streaming and PPTX export             |
+| Workbench    | `@kit/storybook` | Host UI and interactive examples for all five packages |
 
-Workspace layout:
-
-```
-packages/
-├── cli/     # @kit/cli — kit CLI entry
-└── create/  # @kit/create — Vite + React scaffold
-```
+Each package lives in `packages/<name>` and exposes its public API through `src/index.ts`. The host owns the controlled state, toolbars, sidebars, search inputs, feedback and theme. Consumers can install just the format they need.
 
 ## Prerequisites
 
-- Node ≥ 18
+- Node ≥ 18 for the CLI. Use Node 22.12+ for Storybook 11 and full workspace builds. If your version manager reads the root `.node-version`, switch to Node 22.12+ before running Storybook.
 - pnpm ≥ 8 (`packageManager` pinned in root `package.json`)
 
 ## Setup
@@ -34,6 +34,22 @@ Build CLI and scaffold before using local `pnpm kit`:
 pnpm --filter @kit/create build
 pnpm --filter @kit/cli build
 ```
+
+## Storybook 11
+
+```bash
+pnpm storybook
+pnpm --filter @kit/storybook typecheck
+pnpm build-storybook
+```
+
+Open [Storybook](http://localhost:6006) and select a story under **Packages**. Vite resolves the five package names to their source entry points. No library build is required. The shared host controls are in `packages/storybook/src/components` and format examples are in `packages/storybook/src/stories/<format>`.
+
+- Start with the PDF event log to see controlled callbacks, then open the full workbench to explore thumbnails and the outline.
+- In the PPTX editor, double-click a text box for inline formatting, Shift-click to select multiple elements and select an image to edit opacity.
+- In the stream demo, start generation and edit the first slide before the others arrive. Retry page 3, regenerate any ready page and undo to restore its previous contents. The simulation and serialized JSON preview run locally in memory. Marking a version saved only updates the editor's dirty state.
+
+Serve `packages/storybook/storybook-static` at the site root over HTTP after building. Both dev and build expose `packages/storybook/public/samples` at `/samples/`, including [the PDF sample](http://localhost:6006/samples/pdf/tracemonkey-paper.pdf).
 
 ## CLI
 

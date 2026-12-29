@@ -33,3 +33,4 @@ build
 # Changeset
 .changeset/*.md
 !/.changeset/README.md
+storybook-static/
