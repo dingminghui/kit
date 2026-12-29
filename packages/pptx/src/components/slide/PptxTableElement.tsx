@@ -31,7 +31,13 @@ function cellStyle(cell: TableCell): CSSProperties {
   };
 }
 
-export function PptxTableElement({ element }: { element: Table }) {
+export function PptxTableElement({
+  element,
+  editingCellKey,
+}: {
+  element: Table;
+  editingCellKey?: string | null;
+}) {
   return (
     <table
       style={{
@@ -52,13 +58,17 @@ export function PptxTableElement({ element }: { element: Table }) {
           <tr key={i} style={{ height: element.rowHeights[i] }}>
             {row.map((cell, j) => {
               if (cell.vMerge || cell.hMerge) return null;
+              const isEditingCell = editingCellKey === `${i}:${j}`;
               return (
                 <td
                   data-pptx-text=""
                   key={j}
                   colSpan={cell.colSpan}
                   rowSpan={cell.rowSpan}
-                  style={cellStyle(cell)}
+                  style={{
+                    ...cellStyle(cell),
+                    opacity: isEditingCell ? 0 : undefined,
+                  }}
                   dangerouslySetInnerHTML={{
                     __html: sanitizeHtml(cell.text, true, {
                       adjustLineHeight: true,

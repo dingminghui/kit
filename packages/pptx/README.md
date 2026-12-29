@@ -30,7 +30,8 @@ function Preview({ source, query }: { source: PreviewSource; query: string }) {
 - `source` 接受 URL、File、Blob、ArrayBuffer、Uint8Array。已有 JSON 时传 `presentation`，它优先于 `source`。
 - `usePptxDocument({ source, httpHeaders, withCredentials })` 返回加载状态、0 到 1 的进度、错误、原始缓冲区、解析结果、资源注册表和 `reload`。解析成功后可用返回的 `presentation` 和 `assets` 初始化编辑器。切换来源或卸载时 Hook 会释放解析资源。
 - `viewerRef.current` 提供 `goToSlide`、`nextSlide`、`prevSlide`、`searchNext`、`searchPrev`、`clearSearch`、`download` 和 `reload`。使用受控页码时，请在 `onSlideChange` 中更新页码。搜索结果通过 `onSearchStateChange` 返回，宿主可用 `mark[data-pptx-search][data-active]` 单独标识当前命中。
-- `PptxSlide` 接收 `slide` 对象、`size`、`themeColors` 和缩放倍数。缩略图可设 `interactive={false}`。预览与编辑视口均支持 `auto`、`fit-width`、`fit-page`、`custom`。单独传 `scale` 时按自定义倍数显示。
+- `PptxSlide` 接收 `slide` 对象、`size`、`themeColors`、缩放倍数和可选 `fontMap`。缩略图可设 `interactive={false}`。预览与编辑视口均支持 `auto`、`fit-width`、`fit-page`、`custom`、`fontMap` 和 `onMissingFonts`。`PptxViewer` 在 `continuous` 模式下默认按可视区 `overscan={2}` 虚拟化挂载。
+- `PptxPresenter` 提供无样式受控全屏放映视图，支持方向键/空格/PageUp/PageDown/Home/End/Esc 翻页退出、`renderNotes` 演讲者备注插槽与 `fontMap`。
 
 ## 流式生成和编辑
 
@@ -65,10 +66,11 @@ function Workspace({ subscribe }: { subscribe: Subscribe }) {
 | 用途 | 编辑器命令 |
 | --- | --- |
 | 页面 | `setActiveSlide`、`addSlide`、`duplicateSlide`、`deleteSlide`、`reorderSlide`、`replaceSlide`、`appendStreamSlide`、`loadPresentation`、`updateSlideFill`、`updateSlideNote` |
-| 元素 | `insertText`、`insertShape`、`insertImage`、`insertElements`、`updateElementProps`、`updateElementsGeometry`、`previewGeometry`、`commitTransform`、`cancelPreview`、`deleteElements`、`setElementLocked`、`renameElement` |
+| 元素 | `insertText`、`insertShape`、`insertImage`、`insertTable`、`insertElements`、`replaceImage`、`setImageCrop`、`startImageCrop`、`previewImageCrop`、`finishImageCrop`、`updateElementProps`、`updateElementsGeometry`、`previewGeometry`、`commitTransform`、`cancelPreview`、`deleteElements`、`setElementLocked`、`renameElement` |
+| 表格 | `startTableCellEdit`、`moveTableCellEdit`、`updateTableCell`、`insertTableRow`、`deleteTableRow`、`insertTableCol`、`deleteTableCol`、`resizeTableTrack`、`previewTableTrack`、`mergeTableCells`、`splitTableCell` |
 | 图层 | `alignElements`、`reorderZIndex`、`reorderElement`、`groupSelected`、`ungroup`、`enterGroup`、`exitGroup` |
-| 选区与内部剪贴板 | `selectElements`、`clearSelection`、`copy`、`cut`、`paste`、`duplicateSelected` |
-| 文字 | `startTextEdit`、`finishTextEdit`、`toggleBold`、`toggleItalic`、`toggleUnderline`、`toggleStrike`、`setTextColor`、`setTextHighlight`、`setFontSize`、`setFontFamily`、`setTextAlign` |
+| 选区与剪贴板 | `selectElements`、`clearSelection`、`copy`、`cut`、`paste`、`duplicateSelected`（支持系统剪贴板文本/图片粘贴与文件拖入） |
+| 文字 | `startTextEdit`、`finishTextEdit`、`toggleBold`、`toggleItalic`、`toggleUnderline`、`toggleStrike`、`toggleSubscript`、`toggleSuperscript`、`toggleBulletList`、`toggleOrderedList`、`indentList`、`outdentList`、`setTextColor`、`setTextHighlight`、`setFontSize`、`setFontFamily`、`setTextAlign`、`setLineHeight`、`setLetterSpacing`、`setLink` |
 | 历史与保存 | `undo`、`redo`、`dispatch`、`markSaved`、`serialize`、`exportPptx`、`downloadPptx` |
 
 `serialize()` 和编辑器导出命令先提交内联文字，再读取已提交的文稿。导出返回 `blob`、`buffer` 和 `warnings`。持久化成功后由宿主调用 `markSaved(version)`，传入对应快照的版本，避免误标后续编辑。独立函数 `downloadPptx(buffer, source?, fileName?)` 用于浏览器下载已有文件。

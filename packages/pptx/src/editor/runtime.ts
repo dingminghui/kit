@@ -2,8 +2,11 @@ import type { PptxPresentation, PptxSlideData } from "../types.js";
 import { findElementPath, groupScope, localUpdates } from "../utils/group.js";
 import { createPptxStore } from "../utils/history.js";
 import { AssetRegistry } from "../utils/normalize.js";
+import { patchRichTextHtml } from "../utils/richTextPatch.js";
 import { clamp } from "../utils/source.js";
 import { normalizeStreamPresentation } from "../utils/stream.js";
+import { resolveCellAnchor } from "../utils/table.js";
+import { nextTableCell } from "../utils/tableGeometry.js";
 import { elementCommands } from "./elements.js";
 import { editorOutput } from "./output.js";
 import { pageCommands } from "./pages.js";
@@ -11,10 +14,27 @@ import { createTextSession } from "./text.js";
 import type {
   EditorCommand,
   GeometryUpdate,
+  ImageCropRect,
   PptxChangeSource,
   PptxEditorState,
+  TableCellCoord,
   UsePptxEditorOptions,
 } from "./types.js";
+
+function tableCellSessionId(uid: string, row: number, col: number) {
+  return `${uid}#${row}:${col}`;
+}
+
+function parseTableCellSessionId(sessionId: string | null): TableCellCoord | null {
+  if (!sessionId) return null;
+  const hash = sessionId.lastIndexOf("#");
+  if (hash < 0) return null;
+  const [rowStr, colStr] = sessionId.slice(hash + 1).split(":");
+  const row = Number(rowStr);
+  const col = Number(colStr);
+  if (!Number.isInteger(row) || !Number.isInteger(col)) return null;
+  return { uid: sessionId.slice(0, hash), row, col };
+}
 
 function same(a: string[], b: string[]) {
   return a.length === b.length && a.every((id, i) => id === b[i]);
@@ -32,6 +52,7 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
   let index = initial.slideIndex ?? initial.defaultSlideIndex ?? 0;
   let ids: string[] = [];
   let path: string[] = [];
+  let cropElementId: string | null = null;
   let transform: string[] | null = null;
   const output = editorOutput(snapshot, () => options, owned, publish);
   let state: PptxEditorState;
@@ -39,14 +60,37 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
   const text = createTextSession(
     () => options,
     publish,
-    (uid, content) => {
-      if (state.activeSlideId)
+    (sessionId, content) => {
+      if (!state.activeSlideId) return;
+      const cell = parseTableCellSessionId(sessionId);
+      if (cell) {
         dispatch({
-          type: "UPDATE_ELEMENT_PROPS",
+          type: "UPDATE_TABLE_CELL",
           slideId: state.activeSlideId,
-          uid,
-          props: { content },
+          uid: cell.uid,
+          row: cell.row,
+          col: cell.col,
+          patch: { text: content },
         });
+        return;
+      }
+      dispatch({
+        type: "UPDATE_ELEMENT_PROPS",
+        slideId: state.activeSlideId,
+        uid: sessionId,
+        props: { content },
+      });
+    },
+    (patch) => {
+      const slideId = state.activeSlideId;
+      if (!slideId) return;
+      for (const item of state.selectedElements) {
+        if (item.locked || (item.type !== "text" && item.type !== "shape")) continue;
+        const content = patchRichTextHtml(item.content || "", patch);
+        if (content !== item.content) {
+          dispatch({ type: "UPDATE_ELEMENT_PROPS", slideId, uid: item.uid, props: { content } });
+        }
+      }
     },
   );
   const { finishTextEdit } = text.actions;
@@ -70,6 +114,7 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
     if (changed) {
       ids = [];
       path = [];
+      cropElementId = null;
     }
     const scope = groupScope(activeSlide?.elements ?? [], path);
     path = scope.path;
@@ -82,6 +127,8 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
       canRedo: !!futureStates.length,
     };
     const isDirty = version !== savedVersion;
+    const textSnap = text.snapshot();
+    const editingCell = parseTableCellSessionId(textSnap.editingElementId);
     state = {
       ...history,
       presentation,
@@ -97,7 +144,9 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
       activeGroupPath: path,
       activeGroup: scope.parent,
       scopeElements: scope.items,
-      ...text.snapshot(),
+      ...textSnap,
+      editingCell,
+      cropElementId,
     };
     if (!prev) return;
     listeners.forEach((listener) => listener());
@@ -123,8 +172,9 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
   publish();
 
   function selectElements(next: string[], groupPath = path) {
-    if (state.editingElementId && (next.length !== 1 || next[0] !== state.editingElementId))
-      finishTextEdit();
+    const editingOwner = state.editingCell?.uid ?? state.editingElementId;
+    if (editingOwner && (next.length !== 1 || next[0] !== editingOwner)) finishTextEdit();
+    if (cropElementId && (next.length !== 1 || next[0] !== cropElementId)) finishImageCrop(true);
     ids = next;
     path = groupPath;
     publish();
@@ -246,6 +296,24 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
     store.getState().previewCommand(command);
     publish();
   }
+  function previewTableTrack(uid: string, axis: "row" | "col", trackIndex: number, size: number) {
+    if (!state.activeSlideId) return;
+    const command: EditorCommand = {
+      type: "RESIZE_TABLE_TRACK",
+      slideId: state.activeSlideId,
+      uid,
+      axis,
+      index: trackIndex,
+      size,
+    };
+    if (!transform) {
+      transform = [uid];
+      options.onTransformStart?.(transform);
+    }
+    pending = command;
+    store.getState().previewCommand(command);
+    publish();
+  }
   function endTransform(commit: boolean) {
     if (!transform) return;
     const transforming = transform;
@@ -262,6 +330,40 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
   function cancelPreview() {
     endTransform(false);
   }
+  function previewImageCrop(uid: string, rect: ImageCropRect) {
+    if (!state.activeSlideId) return;
+    const command: EditorCommand = {
+      type: "UPDATE_ELEMENT_PROPS",
+      slideId: state.activeSlideId,
+      uid,
+      props: { rect },
+    };
+    if (!transform) {
+      transform = [uid];
+      options.onTransformStart?.(transform);
+    }
+    pending = command;
+    store.getState().previewCommand(command);
+    publish();
+  }
+  function startImageCrop(uid: string) {
+    const items = findElementPath(state.activeSlide?.elements ?? [], uid);
+    const item = items?.at(-1);
+    if (!items || items.some((entry) => entry.locked) || item?.type !== "image") return;
+    finishTextEdit();
+    selectElements(
+      [uid],
+      items.slice(0, -1).map((entry) => entry.uid),
+    );
+    cropElementId = uid;
+    publish();
+  }
+  function finishImageCrop(commit = true) {
+    if (!cropElementId) return;
+    cropElementId = null;
+    endTransform(commit);
+    publish();
+  }
   function startTextEdit(uid: string) {
     const items = findElementPath(state.activeSlide?.elements ?? [], uid);
     const item = items?.at(-1);
@@ -271,11 +373,34 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
       (item?.type !== "text" && item?.type !== "shape")
     )
       return;
+    finishImageCrop(true);
     selectElements(
       [uid],
       items.slice(0, -1).map((entry) => entry.uid),
     );
     text.start(uid);
+  }
+  function startTableCellEdit(uid: string, row: number, col: number) {
+    const items = findElementPath(state.activeSlide?.elements ?? [], uid);
+    const item = items?.at(-1);
+    if (!items || items.some((entry) => entry.locked) || item?.type !== "table") return;
+    const anchor = resolveCellAnchor(item, row, col);
+    if (!anchor) return;
+    selectElements(
+      [uid],
+      items.slice(0, -1).map((entry) => entry.uid),
+    );
+    text.start(tableCellSessionId(uid, anchor.row, anchor.col));
+  }
+  function moveTableCellEdit(direction: 1 | -1) {
+    const current = state.editingCell;
+    if (!current) return;
+    const items = findElementPath(state.activeSlide?.elements ?? [], current.uid);
+    const item = items?.at(-1);
+    if (!item || item.type !== "table") return;
+    const next = nextTableCell(item, current.row, current.col, direction);
+    if (!next) return;
+    startTableCellEdit(current.uid, next.row, next.col);
   }
   function snapshot() {
     finishTextEdit();
@@ -291,8 +416,14 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
     dispatch,
     selectElements,
     startTextEdit,
+    startTableCellEdit,
+    moveTableCellEdit,
+    startImageCrop,
+    previewImageCrop,
+    finishImageCrop,
     updateElementsGeometry,
     previewGeometry,
+    previewTableTrack,
     cancelPreview,
     commitTransform() {
       endTransform(true);

@@ -1,18 +1,24 @@
-import type { Image, Shape, Text } from "pptxtojson";
+import type { Image, Shape, Table, Text } from "pptxtojson";
 import type { PptxElement } from "../types.js";
 import { alignElements } from "../utils/align.js";
-import { canEnter } from "../utils/group.js";
+import { PPTX_CLIPBOARD_MIME, serializeClipboardElements } from "../utils/clipboard.js";
+import { canEnter, findElementPath } from "../utils/group.js";
 import { createImage, createShape, createTextBox } from "../utils/insert.js";
+import { createTable } from "../utils/table.js";
 import type {
   AlignAction,
   EditableElement,
   EditorCommand,
   ElementPropsPatch,
   GeometryUpdate,
+  ImageCropRect,
   LayerAction,
   LocalImage,
+  Point,
   PptxEditorState,
   ShapeKind,
+  TableCellPatch,
+  TableCellRange,
 } from "./types.js";
 
 type InsertOptions<T> = Partial<Omit<T, "type">> & { name?: string; locked?: boolean };
@@ -49,7 +55,26 @@ export function elementCommands(
     insertElements(items.map((item) => ({ ...item, left: item.left + 16, top: item.top + 16 })));
   }
   function copy() {
-    if (read().selectedIds.length) clipboard = read().selectedElements;
+    if (!read().selectedIds.length) return;
+    clipboard = read().selectedElements;
+    const api = globalThis.navigator?.clipboard;
+    if (!api) return;
+    const { json, plainText } = serializeClipboardElements(clipboard);
+    if (typeof ClipboardItem !== "undefined" && api.write) {
+      const items: Record<string, Blob> = {
+        "text/plain": new Blob([plainText], { type: "text/plain" }),
+      };
+      try {
+        items[PPTX_CLIPBOARD_MIME] = new Blob([json], { type: PPTX_CLIPBOARD_MIME });
+        void api.write([new ClipboardItem(items)]).catch(() => {
+          if (plainText) void api.writeText?.(plainText).catch(() => undefined);
+        });
+        return;
+      } catch {
+        // 浏览器不支持自定义 MIME 时降级写纯文本。
+      }
+    }
+    if (plainText) void api.writeText?.(plainText).catch(() => undefined);
   }
   function updateElementProps(uid: string, props: ElementPropsPatch) {
     apply({ type: "UPDATE_ELEMENT_PROPS", uid, props });
@@ -71,8 +96,68 @@ export function elementCommands(
           { ...createShape(size, kind, themeColors[4] || themeColors[0] || "#4472c4"), ...options },
         ]);
       },
-      insertImage(image: LocalImage, options: InsertOptions<Image> = {}) {
-        insertElements([{ ...createImage(read().presentation.size, image), ...options }]);
+      insertImage(image: LocalImage, options: InsertOptions<Image> = {}, at?: Point) {
+        const created = createImage(read().presentation.size, image);
+        const positioned = at
+          ? { ...created, left: at.x - created.width / 2, top: at.y - created.height / 2 }
+          : created;
+        insertElements([{ ...positioned, ...options }]);
+      },
+      replaceImage(uid: string, image: LocalImage, fit: "keep-box" | "keep-ratio" = "keep-box") {
+        const slide = read().activeSlide;
+        const item = slide ? findElementPath(slide.elements, uid)?.at(-1) : undefined;
+        if (!item || item.type !== "image" || item.locked) return;
+        const nextProps: Partial<Image> = {
+          blob: image.url,
+          base64: "",
+          rect: undefined,
+        };
+        if (fit === "keep-ratio" && image.width > 0 && image.height > 0) {
+          const ratio = Math.min(item.width / image.width, item.height / image.height);
+          const nextW = image.width * ratio;
+          const nextH = image.height * ratio;
+          nextProps.left = item.left + (item.width - nextW) / 2;
+          nextProps.top = item.top + (item.height - nextH) / 2;
+          nextProps.width = nextW;
+          nextProps.height = nextH;
+        }
+        updateElementProps(uid, nextProps);
+      },
+      setImageCrop(uid: string, rect: ImageCropRect | undefined) {
+        updateElementProps(uid, { rect });
+      },
+      insertTable(rows = 3, cols = 3, options: InsertOptions<Table> = {}) {
+        insertElements([{ ...createTable(read().presentation.size, rows, cols), ...options }]);
+      },
+      updateTableCell(uid: string, row: number, col: number, patch: TableCellPatch) {
+        apply({ type: "UPDATE_TABLE_CELL", uid, row, col, patch });
+      },
+      insertTableRow(uid: string, index: number) {
+        finishTextEdit();
+        apply({ type: "INSERT_TABLE_ROW", uid, index });
+      },
+      deleteTableRow(uid: string, index: number) {
+        finishTextEdit();
+        apply({ type: "DELETE_TABLE_ROW", uid, index });
+      },
+      insertTableCol(uid: string, index: number) {
+        finishTextEdit();
+        apply({ type: "INSERT_TABLE_COL", uid, index });
+      },
+      deleteTableCol(uid: string, index: number) {
+        finishTextEdit();
+        apply({ type: "DELETE_TABLE_COL", uid, index });
+      },
+      resizeTableTrack(uid: string, axis: "row" | "col", index: number, size: number) {
+        apply({ type: "RESIZE_TABLE_TRACK", uid, axis, index, size });
+      },
+      mergeTableCells(uid: string, range: TableCellRange) {
+        finishTextEdit();
+        apply({ type: "MERGE_TABLE_CELLS", uid, range });
+      },
+      splitTableCell(uid: string, row: number, col: number) {
+        finishTextEdit();
+        apply({ type: "SPLIT_TABLE_CELL", uid, row, col });
       },
       setElementLocked(uid: string, locked: boolean) {
         apply({ type: "SET_ELEMENT_LOCKED", uid, locked });

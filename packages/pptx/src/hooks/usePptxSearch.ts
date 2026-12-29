@@ -1,13 +1,25 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PptxSearchState, PptxViewMode } from "../types.js";
 import { findMatches, highlightMatches } from "../utils/search.js";
+import { shouldMountSlide } from "../utils/virtual.js";
 import type { usePptxViewport } from "./usePptxViewport.js";
+
+function isSlideMounted(
+  targetSlide: number | undefined,
+  viewMode: PptxViewMode,
+  slide: number,
+  visibleRange: { start: number; end: number },
+): boolean {
+  if (targetSlide === undefined) return false;
+  if (viewMode === "single") return slide === targetSlide;
+  return shouldMountSlide(targetSlide, visibleRange, slide);
+}
 
 export function usePptxSearch(
   slideTexts: string[],
   searchQuery: string,
   viewMode: PptxViewMode,
-  { viewport, slide, navigate }: ReturnType<typeof usePptxViewport>,
+  { viewport, slide, visibleRange, navigate }: ReturnType<typeof usePptxViewport>,
   controlledIndex?: number,
 ) {
   const [query, setQuery] = useState(searchQuery);
@@ -20,7 +32,9 @@ export function usePptxSearch(
       ? Math.max(0, Math.min(count - 1, Math.trunc(controlledIndex ?? selection.index) || 0))
       : 0;
   const active = matches[activeIndex];
-  const mountedSlide = viewMode === "single" ? slide : 0;
+  const mountKey =
+    viewMode === "single" ? `s:${slide}` : `c:${visibleRange.start}-${visibleRange.end}:${slide}`;
+  const isTargetMounted = isSlideMounted(active?.slideNumber, viewMode, slide, visibleRange);
   const highlights = useRef<HTMLElement[][]>([]);
   const pending = useRef(!!searchQuery.trim());
   const previousQuery = useRef(searchQuery);
@@ -41,21 +55,21 @@ export function usePptxSearch(
       result.clear();
       highlights.current = [];
     };
-  }, [viewport, slideTexts, matches, mountedSlide]);
+  }, [viewport, slideTexts, matches, mountKey]);
 
   useLayoutEffect(() => {
     if (!active) return;
     const marks = highlights.current[activeIndex] ?? [];
     for (const mark of marks) mark.dataset.active = "true";
     if (pending.current) {
-      // 单页模式先切页，目标页挂载后再定位到具体文字。
-      pending.current = mountedSlide !== 0 && mountedSlide !== active.slideNumber;
+      // 目标页尚未挂载时先切页触发挂载，下一帧再定位到具体高亮节点。
+      pending.current = !isTargetMounted;
       navigate(active.slideNumber, marks[0]);
     }
     return () => {
       for (const mark of marks) delete mark.dataset.active;
     };
-  }, [active, activeIndex, selection, navigate, mountedSlide]);
+  }, [active, activeIndex, selection, navigate, mountKey, isTargetMounted]);
 
   useLayoutEffect(() => {
     if (previousQuery.current === searchQuery) return;

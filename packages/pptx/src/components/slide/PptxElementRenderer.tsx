@@ -70,8 +70,13 @@ function ElementContent({
       return <PptxTextElement element={element} editing={editing} />;
     case "image":
       return <PptxImageElement element={element} />;
-    case "table":
-      return <PptxTableElement element={element} />;
+    case "table": {
+      const uid = uidOf(element);
+      const prefix = uid ? `${uid}#` : "";
+      const editingCellKey =
+        prefix && editingId?.startsWith(prefix) ? editingId.slice(prefix.length) : null;
+      return <PptxTableElement element={element} editingCellKey={editingCellKey} />;
+    }
     case "chart":
       return <PptxChartElement element={element} themeColors={themeColors} />;
     case "diagram":

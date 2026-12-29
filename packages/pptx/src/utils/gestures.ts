@@ -20,6 +20,7 @@ import type { GroupElement, GroupScope } from "./group.js";
 import { canEnter, groupScope } from "./group.js";
 import { normalizeColor } from "./htmlToRuns.js";
 import { extractPlainText } from "./sanitize.js";
+import { hitTableCell } from "./tableGeometry.js";
 
 export type GestureMode = "move" | "rotate" | "marquee" | ResizeHandle;
 
@@ -135,6 +136,20 @@ export function doubleClickTarget(
   }
   if (item.type === "text" || item.type === "shape")
     return { path: scope.path, ids: [item.uid], editId: item.uid };
+  if (item.type === "table") {
+    const cell = hitTableCell(item, point);
+    if (cell) {
+      return {
+        path: scope.path,
+        ids: [item.uid],
+        editId: null,
+        tableCell: { uid: item.uid, row: cell.row, col: cell.col },
+      };
+    }
+  }
+  if (item.type === "image") {
+    return { path: scope.path, ids: [item.uid], editId: null, cropId: item.uid };
+  }
 }
 
 export function marquee(start: Point, point: Point): Rect {

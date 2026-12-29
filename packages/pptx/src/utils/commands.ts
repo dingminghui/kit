@@ -10,6 +10,16 @@ import { canEnter, expandGroup, isGroup } from "./group.js";
 import { normalizeElements, normalizeSlide } from "./normalize.js";
 import { extractSlideText } from "./sanitize.js";
 import { clamp } from "./source.js";
+import {
+  deleteTableCol,
+  deleteTableRow,
+  insertTableCol,
+  insertTableRow,
+  mergeTableCells,
+  resizeTableTrack,
+  splitTableCell,
+  updateTableCell,
+} from "./table.js";
 
 function reorder(items: EditableElement[], ids: Set<string>, action: LayerAction) {
   const selected = (item: EditableElement) => ids.has(item.uid);
@@ -199,6 +209,87 @@ function updateSlide(slide: EditableSlide, command: EditorCommand, version: numb
       );
       break;
     }
+    case "UPDATE_TABLE_CELL":
+      elements = updateTree(items, (siblings) =>
+        siblings.map((item) =>
+          item.uid === command.uid && item.type === "table"
+            ? ({
+                ...updateTableCell(item, command.row, command.col, command.patch),
+                uid: item.uid,
+              } as EditableElement)
+            : item,
+        ),
+      );
+      break;
+    case "INSERT_TABLE_ROW":
+      elements = updateTree(items, (siblings) =>
+        siblings.map((item) =>
+          item.uid === command.uid && item.type === "table"
+            ? ({ ...insertTableRow(item, command.index), uid: item.uid } as EditableElement)
+            : item,
+        ),
+      );
+      break;
+    case "DELETE_TABLE_ROW":
+      elements = updateTree(items, (siblings) =>
+        siblings.map((item) =>
+          item.uid === command.uid && item.type === "table"
+            ? ({ ...deleteTableRow(item, command.index), uid: item.uid } as EditableElement)
+            : item,
+        ),
+      );
+      break;
+    case "INSERT_TABLE_COL":
+      elements = updateTree(items, (siblings) =>
+        siblings.map((item) =>
+          item.uid === command.uid && item.type === "table"
+            ? ({ ...insertTableCol(item, command.index), uid: item.uid } as EditableElement)
+            : item,
+        ),
+      );
+      break;
+    case "DELETE_TABLE_COL":
+      elements = updateTree(items, (siblings) =>
+        siblings.map((item) =>
+          item.uid === command.uid && item.type === "table"
+            ? ({ ...deleteTableCol(item, command.index), uid: item.uid } as EditableElement)
+            : item,
+        ),
+      );
+      break;
+    case "RESIZE_TABLE_TRACK":
+      elements = updateTree(items, (siblings) =>
+        siblings.map((item) =>
+          item.uid === command.uid && item.type === "table"
+            ? ({
+                ...resizeTableTrack(item, command.axis, command.index, command.size),
+                uid: item.uid,
+              } as EditableElement)
+            : item,
+        ),
+      );
+      break;
+    case "MERGE_TABLE_CELLS":
+      elements = updateTree(items, (siblings) =>
+        siblings.map((item) =>
+          item.uid === command.uid && item.type === "table"
+            ? ({ ...mergeTableCells(item, command.range), uid: item.uid } as EditableElement)
+            : item,
+        ),
+      );
+      break;
+    case "SPLIT_TABLE_CELL":
+      elements = updateTree(items, (siblings) =>
+        siblings.map((item) =>
+          item.uid === command.uid && item.type === "table"
+            ? ({
+                ...splitTableCell(item, command.row, command.col),
+                uid: item.uid,
+              } as EditableElement)
+            : item,
+        ),
+      );
+      break;
     default:
       return slide;
   }

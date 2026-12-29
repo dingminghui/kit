@@ -1,5 +1,5 @@
 interface Visitor {
-  open(tag: string, style: string, href?: string, align?: string): void;
+  open(tag: string, style: string, href?: string, align?: string, rawLineHeight?: string): void;
   text(value: string): void;
   close(tag: string): void;
 }
@@ -45,7 +45,13 @@ function visitTokens(html: string, visitor: Visitor) {
         /\s+([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g,
       ))
         attrs.set(name.toLowerCase(), decode(a ?? b ?? c));
-      visitor.open(tag, attrs.get("style") ?? "", attrs.get("href"), attrs.get("align"));
+      visitor.open(
+        tag,
+        attrs.get("style") ?? "",
+        attrs.get("href"),
+        attrs.get("align"),
+        attrs.get("data-pptx-lh"),
+      );
       if (tag !== "br" && token.endsWith("/>")) visitor.close(tag);
     }
   }
@@ -67,6 +73,7 @@ export function visitHtml(html: string, visitor: Visitor) {
       element.getAttribute("style") ?? "",
       element.getAttribute("href") ?? undefined,
       element.getAttribute("align") ?? undefined,
+      element.getAttribute("data-pptx-lh") ?? undefined,
     );
     element.childNodes.forEach(visit);
     if (tag !== "br") visitor.close(tag);

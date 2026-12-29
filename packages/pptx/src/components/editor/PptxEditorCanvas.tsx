@@ -1,4 +1,7 @@
 import { usePptxCanvasGestures } from "../../hooks/usePptxCanvasGestures.js";
+import { usePptxCanvasZoom } from "../../hooks/usePptxCanvasZoom.js";
+import { usePptxClipboard } from "../../hooks/usePptxClipboard.js";
+import { usePptxFonts } from "../../hooks/usePptxFonts.js";
 import { usePptxScale } from "../../hooks/usePptxScale.js";
 import type { PptxEditorCanvasProps } from "../../types.js";
 import { PptxSlide } from "../slide/PptxSlide.js";
@@ -20,7 +23,21 @@ export function PptxEditorCanvas(props: PptxEditorCanvasProps) {
     presentation: { size, themeColors },
   } = editor;
   const { scale, viewport } = usePptxScale(size, props);
+  usePptxFonts(editor.presentation.usedFonts, props);
   const canvas = usePptxCanvasGestures(props, scale, viewport);
+  const clipboard = usePptxClipboard(editor, scale, canvas.overlay, {
+    clipboard: canvas.capabilities.clipboard,
+    drop: canvas.capabilities.drop,
+  });
+  const zoom = usePptxCanvasZoom(viewport, {
+    scale,
+    minScale: props.minScale,
+    maxScale: props.maxScale,
+    enableZoom: canvas.capabilities.zoom,
+    enablePan: canvas.capabilities.pan,
+    disabled: Boolean(editor.editingElementId || editor.cropElementId),
+    onScaleChange: props.onScaleChange,
+  });
   return (
     <div
       ref={viewport}
@@ -31,7 +48,13 @@ export function PptxEditorCanvas(props: PptxEditorCanvasProps) {
       aria-label="幻灯片编辑区"
       tabIndex={0}
       onKeyDown={canvas.onKeyDown}
-      onPointerDownCapture={() => onCanvasPointerDown?.()}
+      onPaste={clipboard.onPaste}
+      onDragOver={clipboard.onDragOver}
+      onDrop={clipboard.onDrop}
+      onPointerDownCapture={(event) => {
+        if (zoom.onPointerDownCapture(event)) return;
+        onCanvasPointerDown?.();
+      }}
       onContextMenu={(event) => {
         if (onCanvasContextMenu) {
           event.preventDefault();
@@ -39,7 +62,13 @@ export function PptxEditorCanvas(props: PptxEditorCanvasProps) {
         }
       }}
       className={className}
-      style={{ position: "relative", display: "flex", overflow: "auto", ...style }}
+      style={{
+        position: "relative",
+        display: "flex",
+        overflow: "auto",
+        cursor: zoom.cursor,
+        ...style,
+      }}
     >
       {activeSlide && (
         <div
@@ -61,6 +90,7 @@ export function PptxEditorCanvas(props: PptxEditorCanvasProps) {
             editingId={editor.editingElementId}
             visibleElementIds={visibleElementIds}
             enteringElementIds={enteringElementIds}
+            fontMap={props.fontMap}
           />
           <PptxCanvasOverlay canvas={canvas} scale={scale} />
           {renderOverlay && (

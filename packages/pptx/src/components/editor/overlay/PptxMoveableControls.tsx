@@ -2,7 +2,13 @@ import type { RefObject } from "react";
 import { useRef } from "react";
 import Moveable from "react-moveable";
 import type { CanvasGestures } from "../../../hooks/usePptxCanvasGestures.js";
-import type { EditableElement } from "../../../types.js";
+import type { EditableElement, Point, Rect } from "../../../types.js";
+import {
+  center,
+  rotateElementsGroup,
+  scaleElementsGroup,
+  unionBounds,
+} from "../../../utils/geometry.js";
 
 interface MoveableControlsProps {
   moveableRef: RefObject<Moveable | null>;
@@ -22,6 +28,8 @@ export function PptxMoveableControls({
   shiftDown,
 }: MoveableControlsProps) {
   const snapshotRef = useRef<EditableElement[]>([]);
+  const groupBoxRef = useRef<Rect | null>(null);
+  const groupOriginRef = useRef<Point | null>(null);
   const { size } = canvas;
   const selected = canvas.selected.filter((item) => !item.locked);
   const single = selected.length === 1 ? selected[0] : undefined;
@@ -30,6 +38,9 @@ export function PptxMoveableControls({
   function startSnapshot() {
     canvas.transforming.current = true;
     snapshotRef.current = selected;
+    const box = unionBounds(selected);
+    groupBoxRef.current = box;
+    groupOriginRef.current = center(box);
   }
 
   return (
@@ -39,8 +50,8 @@ export function PptxMoveableControls({
       origin={false}
       dragArea={canvas.capabilities.drag}
       draggable={canvas.capabilities.drag}
-      resizable={canvas.capabilities.resize && targets.length === 1}
-      rotatable={canvas.capabilities.rotate && targets.length === 1}
+      resizable={canvas.capabilities.resize && targets.length >= 1}
+      rotatable={canvas.capabilities.rotate && targets.length >= 1}
       keepRatio={keepRatio}
       throttleRotate={shiftDown ? 15 : 0}
       snappable
@@ -133,6 +144,56 @@ export function PptxMoveableControls({
         canvas.previewGeometry([{ uid: base.uid, rotate: nextRotate }]);
       }}
       onRotateEnd={() => canvas.commitTransform()}
+      onResizeGroupStart={(event) => {
+        event.events.forEach((ev) => {
+          if (ev.dragStart) ev.dragStart.set([0, 0]);
+        });
+        startSnapshot();
+      }}
+      onResizeGroup={({ events }) => {
+        const beforeBox = groupBoxRef.current;
+        if (!beforeBox || !events.length) return;
+        const baseMap = new Map(snapshotRef.current.map((item) => [item.uid, item]));
+        let minL = Infinity;
+        let minT = Infinity;
+        let maxR = -Infinity;
+        let maxB = -Infinity;
+        for (const ev of events) {
+          const uid = ev.target.getAttribute("data-pptx-uid");
+          const base = uid ? baseMap.get(uid) : undefined;
+          if (!base) continue;
+          const left = base.left + ev.drag.beforeTranslate[0] / scale;
+          const top = base.top + ev.drag.beforeTranslate[1] / scale;
+          const width = Math.max(16, ev.width / scale);
+          const height = Math.max(16, ev.height / scale);
+          minL = Math.min(minL, left);
+          minT = Math.min(minT, top);
+          maxR = Math.max(maxR, left + width);
+          maxB = Math.max(maxB, top + height);
+        }
+        if (!Number.isFinite(minL)) return;
+        const afterBox: Rect = {
+          left: minL,
+          top: minT,
+          width: Math.max(16, maxR - minL),
+          height: Math.max(16, maxB - minT),
+        };
+        canvas.previewGeometry(scaleElementsGroup(snapshotRef.current, beforeBox, afterBox));
+      }}
+      onResizeGroupEnd={() => canvas.commitTransform()}
+      onRotateGroupStart={(event) => {
+        event.events.forEach((ev) => ev.set(0));
+        startSnapshot();
+      }}
+      onRotateGroup={({ events }) => {
+        const origin = groupOriginRef.current;
+        const first = events[0];
+        if (!origin || !first) return;
+        canvas.previewGeometry(
+          rotateElementsGroup(snapshotRef.current, origin, first.beforeRotate),
+        );
+      }}
+      onRotateGroupEnd={() => canvas.commitTransform()}
     />
   );
 }

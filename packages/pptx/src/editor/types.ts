@@ -65,6 +65,35 @@ export type GeometryUpdate = Partial<Geometry> & { uid: string };
 export type LayerAction = "front" | "back" | "forward" | "backward";
 export type AlignAction =
   "left" | "center" | "right" | "top" | "middle" | "bottom" | "distribute-h" | "distribute-v";
+
+export interface ImageCropRect {
+  l: number;
+  t: number;
+  r: number;
+  b: number;
+}
+
+export interface TableCellPatch {
+  text?: string;
+  fillColor?: string;
+  fontColor?: string;
+  fontBold?: boolean;
+  vAlign?: string;
+}
+
+export interface TableCellCoord {
+  uid: string;
+  row: number;
+  col: number;
+}
+
+export interface TableCellRange {
+  startRow: number;
+  startCol: number;
+  endRow: number;
+  endCol: number;
+}
+
 type EditableProps<T> = T extends Element
   ? Partial<Omit<T, "type" | "order" | "elements" | "id">> & { locked?: boolean; name?: string }
   : never;
@@ -86,6 +115,20 @@ export type EditorCommand =
       | { type: "SET_ELEMENT_LOCKED"; uid: string; locked: boolean }
       | { type: "REORDER_ZINDEX"; ids: string[]; action: LayerAction }
       | { type: "REORDER_ELEMENT"; uid: string; index: number }
+      | { type: "UPDATE_TABLE_CELL"; uid: string; row: number; col: number; patch: TableCellPatch }
+      | { type: "INSERT_TABLE_ROW"; uid: string; index: number }
+      | { type: "DELETE_TABLE_ROW"; uid: string; index: number }
+      | { type: "INSERT_TABLE_COL"; uid: string; index: number }
+      | { type: "DELETE_TABLE_COL"; uid: string; index: number }
+      | {
+          type: "RESIZE_TABLE_TRACK";
+          uid: string;
+          axis: "row" | "col";
+          index: number;
+          size: number;
+        }
+      | { type: "MERGE_TABLE_CELLS"; uid: string; range: TableCellRange }
+      | { type: "SPLIT_TABLE_CELL"; uid: string; row: number; col: number }
     ));
 
 export interface EditorSnapshot {
@@ -120,11 +163,17 @@ export interface PptxTextFormatState {
   italic: boolean;
   underline: boolean;
   strike: boolean;
+  subscript: boolean;
+  superscript: boolean;
   color: string | null;
   highlight: string | null;
   fontSize: number;
   fontFamily: string;
   align: string;
+  list: "bullet" | "ordered" | null;
+  lineHeight: number | null;
+  letterSpacing: number | null;
+  link: string | null;
 }
 
 export interface PptxHistoryInfo {
@@ -176,6 +225,8 @@ export interface PptxEditorState extends PptxHistoryInfo {
   activeGroup: EditableElement | undefined;
   scopeElements: EditableElement[];
   editingElementId: string | null;
+  editingCell: TableCellCoord | null;
+  cropElementId: string | null;
   textFormat: PptxTextFormatState | null;
   activeTextEditor: Editor | null;
 }

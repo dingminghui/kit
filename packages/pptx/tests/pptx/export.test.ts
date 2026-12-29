@@ -235,9 +235,12 @@ test("母版与组合按层级导出，图示叠加偏移，自定义路径保�
     },
   ];
   const { buffer, warnings } = await exportPptx(normalizePresentation(doc));
-  assert.equal(warnings.length, 2);
+  assert.equal(warnings.length, 3);
+  assert.equal(warnings[0].code, "pattern-simplified");
   assert.match(warnings[0].message, /图案/);
-  assert.equal(warnings[1].elementType, "shape");
+  assert.equal(warnings[1].code, "group-flattened");
+  assert.equal(warnings[2].code, "shape-fallback");
+  assert.equal(warnings[2].elementType, "shape");
   const parsed = await parsePptx(buffer);
   t.after(() => releasePptxResources(parsed));
   const [first, second] = parsed.slides[0].elements;

@@ -3,9 +3,12 @@ import type Moveable from "react-moveable";
 
 import type { CanvasGestures } from "../../hooks/usePptxCanvasGestures.js";
 import type { Geometry } from "../../types.js";
+import { PptxImageCropper } from "./crop/PptxImageCropper.js";
 import { PptxMarqueeSelect } from "./overlay/PptxMarqueeSelect.js";
 import { PptxMoveableControls } from "./overlay/PptxMoveableControls.js";
 import { PptxInlineTextEditor } from "./PptxInlineTextEditor.js";
+import { PptxTableCellEditor } from "./table/PptxTableCellEditor.js";
+import { PptxTableResizeHandles } from "./table/PptxTableResizeHandles.js";
 
 function proxyStyle(rect: Geometry, scale: number) {
   return {
@@ -27,6 +30,8 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
     selected,
     selectedIds,
     editingElementId,
+    editingCell,
+    cropElementId,
     activeGroup,
     handlePointerDown,
     doubleClick,
@@ -69,7 +74,18 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
   }, [selected, scale, size.width, size.height, targets]);
 
   const editing = selected.find((item) => item.uid === editingElementId);
+  const editingTable = editingCell
+    ? selected.find((item) => item.uid === editingCell.uid && item.type === "table")
+    : undefined;
+  const croppingImage = cropElementId
+    ? selected.find((item) => item.uid === cropElementId && item.type === "image")
+    : undefined;
+  const singleTable =
+    selected.length === 1 && !selected[0].locked && selected[0].type === "table"
+      ? selected[0]
+      : undefined;
   const isEditing = Boolean(editingElementId) && canvas.capabilities.inlineText;
+  const isCropping = Boolean(croppingImage) && canvas.capabilities.crop;
   const allowTransform =
     canvas.capabilities.drag || canvas.capabilities.resize || canvas.capabilities.rotate;
 
@@ -110,7 +126,38 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
         />
       )}
 
-      {!isEditing && allowTransform && targets.length > 0 && (
+      {isEditing && editingCell && editingTable?.type === "table" && (
+        <PptxTableCellEditor
+          key={`cell-${editingCell.uid}-${editingCell.row}-${editingCell.col}`}
+          table={editingTable}
+          cell={editingCell}
+          scale={scale}
+          attach={canvas.attachTextEditor}
+          onExit={canvas.exitText}
+          onMoveCell={canvas.moveTableCellEdit}
+        />
+      )}
+
+      {isCropping && croppingImage?.type === "image" && (
+        <PptxImageCropper
+          key={`crop-${croppingImage.uid}`}
+          image={croppingImage}
+          scale={scale}
+          onPreview={canvas.previewImageCrop}
+          onFinish={canvas.finishImageCrop}
+        />
+      )}
+
+      {!isEditing && !isCropping && singleTable && canvas.capabilities.resize && (
+        <PptxTableResizeHandles
+          table={singleTable}
+          scale={scale}
+          onPreviewTrack={canvas.previewTableTrack}
+          onCommit={canvas.commitTransform}
+        />
+      )}
+
+      {!isEditing && !isCropping && allowTransform && targets.length > 0 && (
         <PptxMoveableControls
           moveableRef={moveableRef}
           canvas={canvas}
@@ -121,7 +168,7 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
         />
       )}
 
-      {!isEditing && canvas.capabilities.marquee && containerEl && (
+      {!isEditing && !isCropping && canvas.capabilities.marquee && containerEl && (
         <PptxMarqueeSelect
           container={containerEl}
           moveableRef={moveableRef}

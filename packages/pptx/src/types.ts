@@ -11,11 +11,15 @@ export interface PptxSize {
   height: number;
 }
 
+export type PptxExportWarningSeverity = "info" | "lossy" | "skipped";
+
 export interface PptxExportWarning {
   slideNumber: number;
   elementId?: string;
   elementType?: string;
   message: string;
+  code?: string;
+  severity?: PptxExportWarningSeverity;
 }
 
 export interface PptxExportResult {
@@ -75,7 +79,13 @@ export interface PptxDocumentOptions {
   onStatusChange?: (status: PptxStatus) => void;
 }
 
-export interface PptxViewportProps {
+export interface PptxFontOptions {
+  /** 原始字体名到替代字体链的映射，仅影响渲染，导出保留原字体名。 */
+  fontMap?: Record<string, string>;
+  onMissingFonts?: (fonts: string[]) => void;
+}
+
+export interface PptxViewportProps extends PptxFontOptions {
   fitMode?: PptxFitMode;
   scale?: number;
   minScale?: number;
@@ -89,6 +99,8 @@ export interface PptxViewerProps extends PptxDocumentOptions, PptxViewportProps 
   /** 预览页码从 1 开始，与 goToSlide 和 onSlideChange 一致。 */
   slide?: number;
   viewMode?: PptxViewMode;
+  /** 连续模式下可视区前后预挂载的页数，默认 2。 */
+  overscan?: number;
   searchQuery?: string;
   activeMatchIndex?: number;
   fileName?: string;
@@ -107,6 +119,35 @@ export interface PptxViewerHandle {
   download(fileName?: string): Promise<void>;
   reload(): void;
 }
+
+export interface PptxPresenterHandle {
+  goToSlide(slide: number): void;
+  nextSlide(): void;
+  prevSlide(): void;
+  enterFullscreen(): Promise<void>;
+  exitFullscreen(): Promise<void>;
+  toggleFullscreen(): Promise<void>;
+  reload(): void;
+}
+
+export interface PptxPresenterProps extends PptxDocumentOptions, PptxFontOptions {
+  /** 放映页码从 1 开始，与 PptxViewer 保持一致。 */
+  slide?: number;
+  onSlideChange?: (slide: number) => void;
+  onExit?: () => void;
+  onFullscreenChange?: (fullscreen: boolean) => void;
+  autoFullscreen?: boolean;
+  clickToAdvance?: boolean;
+  minScale?: number;
+  maxScale?: number;
+  onScaleChange?: (scale: number) => void;
+  visibleElementIds?: ReadonlySet<string>;
+  enteringElementIds?: ReadonlySet<string>;
+  renderNotes?: (slide: PptxSlideData, index: number) => ReactNode;
+  presenterRef?: Ref<PptxPresenterHandle>;
+  className?: string;
+  style?: CSSProperties;
+}
 export interface PptxCanvasOverlayContext {
   scale: number;
   size: PptxSize;
@@ -119,6 +160,11 @@ export interface PptxCanvasInteractions {
   marquee?: boolean;
   inlineText?: boolean;
   keyboard?: boolean;
+  clipboard?: boolean;
+  drop?: boolean;
+  crop?: boolean;
+  zoom?: boolean;
+  pan?: boolean;
 }
 
 export interface PptxEditorCanvasProps extends PptxViewportProps {

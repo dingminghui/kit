@@ -19,6 +19,11 @@ export function usePptxCanvasGestures(
     marquee: !readOnly && (interactions?.marquee ?? true),
     inlineText: !readOnly && (interactions?.inlineText ?? true),
     keyboard: !readOnly && !disableKeyboard && (interactions?.keyboard ?? true),
+    clipboard: !readOnly && (interactions?.clipboard ?? true),
+    drop: !readOnly && (interactions?.drop ?? true),
+    crop: !readOnly && (interactions?.crop ?? true),
+    zoom: interactions?.zoom ?? true,
+    pan: interactions?.pan ?? true,
   };
   const {
     activeSlide,
@@ -83,7 +88,18 @@ export function usePptxCanvasGestures(
     if (target.editId) {
       if (capabilities.inlineText) editor.startTextEdit(target.editId);
       else selectElements(target.ids, target.path);
-    } else selectElements(target.ids, target.path);
+    } else if (target.tableCell) {
+      if (capabilities.inlineText) {
+        editor.startTableCellEdit(target.tableCell.uid, target.tableCell.row, target.tableCell.col);
+      } else {
+        selectElements(target.ids, target.path);
+      }
+    } else if (target.cropId) {
+      if (capabilities.crop) editor.startImageCrop(target.cropId);
+      else selectElements(target.ids, target.path);
+    } else {
+      selectElements(target.ids, target.path);
+    }
   }
   function contextMenu(event: MouseEvent<HTMLDivElement>) {
     const { item } = hit(event);
@@ -98,7 +114,9 @@ export function usePptxCanvasGestures(
     focus();
   }
   function cancel() {
-    if (transforming.current || editor.isPreviewing) {
+    if (editor.cropElementId) {
+      editor.finishImageCrop(false);
+    } else if (transforming.current || editor.isPreviewing) {
       transforming.current = false;
       cancelPreview();
     } else if (editor.editingElementId) exitText();
@@ -114,8 +132,14 @@ export function usePptxCanvasGestures(
     selectedIds,
     activeGroup: editor.activeGroup,
     editingElementId: editor.editingElementId,
+    editingCell: editor.editingCell,
+    cropElementId: editor.cropElementId,
     select: selectElements,
     attachTextEditor: editor.attachTextEditor,
+    moveTableCellEdit: editor.moveTableCellEdit,
+    previewTableTrack: editor.previewTableTrack,
+    previewImageCrop: editor.previewImageCrop,
+    finishImageCrop: editor.finishImageCrop,
     handlePointerDown,
     doubleClick,
     contextMenu,

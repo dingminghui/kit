@@ -11,6 +11,7 @@ import {
   dropIndex,
 } from "../../src/utils/insert.js";
 import { formattedContent, textOptions } from "../../src/utils/richText.js";
+import { patchRichTextHtml } from "../../src/utils/richTextPatch.js";
 
 const size = { width: 960, height: 540 };
 function setup() {
@@ -144,3 +145,30 @@ test(
     }
   },
 );
+
+test("非编辑态批量格式补丁支持行距、对齐、字号、字色、字间距与加粗", () => {
+  const input = '<p><span style="font-size: 14px; color: #333">第一段</span></p><p>第二段</p>';
+  const patched = patchRichTextHtml(input, {
+    align: "center",
+    lineHeight: 1.5,
+    fontSize: 24,
+    color: "#ff0000",
+    letterSpacing: 2,
+    bold: true,
+  });
+  assert.match(patched, /text-align:\s*center/);
+  assert.match(patched, /line-height:\s*1\.5/);
+  assert.match(patched, /font-size:\s*24px/);
+  assert.match(patched, /color:\s*#ff0000/);
+  assert.match(patched, /letter-spacing:\s*2px/);
+  assert.match(patched, /font-weight:\s*bold/);
+  assert.match(patched, /第一段/);
+  assert.match(patched, /第二段/);
+});
+
+test("文字扩展包含上下标与链接标记", () => {
+  const schema = getSchema(textOptions("").extensions);
+  assert.ok(schema.marks.pptxSubscript);
+  assert.ok(schema.marks.pptxSuperscript);
+  assert.ok(schema.marks.link);
+});

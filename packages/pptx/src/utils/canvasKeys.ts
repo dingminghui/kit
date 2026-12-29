@@ -49,6 +49,30 @@ export function canvasKeys(editor: PptxEditorController, cancel: () => void) {
             editor.scopeElements.filter((item) => !item.locked).map((item) => item.uid),
           );
           break;
+        case "]":
+          if (selected.length) {
+            editor.reorderZIndex(
+              event.shiftKey ? "front" : "forward",
+              selected.map((item) => item.uid),
+            );
+          }
+          break;
+        case "[":
+          if (selected.length) {
+            editor.reorderZIndex(
+              event.shiftKey ? "back" : "backward",
+              selected.map((item) => item.uid),
+            );
+          }
+          break;
+        case "l":
+          if (editor.selectedElements.length) {
+            const shouldLock = editor.selectedElements.some((item) => !item.locked);
+            for (const item of editor.selectedElements) {
+              editor.setElementLocked(item.uid, shouldLock);
+            }
+          }
+          break;
         default:
           return;
       }

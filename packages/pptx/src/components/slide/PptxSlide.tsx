@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
+import { useMemo } from "react";
 import type { PptxSize, PptxSlideData } from "../../types.js";
 import { fillStyle } from "../../utils/fill.js";
+import { buildFontMapCss, resolveFontFamily } from "../../utils/fonts.js";
 import { ElementList } from "./PptxElementRenderer.js";
 
 export interface PptxSlideProps {
@@ -15,6 +17,7 @@ export interface PptxSlideProps {
   editingId?: string | null;
   visibleElementIds?: ReadonlySet<string>;
   enteringElementIds?: ReadonlySet<string>;
+  fontMap?: Record<string, string>;
 }
 
 export const slideTypography = {
@@ -33,10 +36,16 @@ export function PptxSlide({
   editingId,
   visibleElementIds,
   enteringElementIds,
+  fontMap,
   scale = 1,
   className,
   style,
 }: PptxSlideProps) {
+  const fontCss = useMemo(() => buildFontMapCss(fontMap), [fontMap]);
+  const fontFamily = useMemo(
+    () => resolveFontFamily(slideTypography.fontFamily, fontMap),
+    [fontMap],
+  );
   return (
     <div
       className={className}
@@ -53,6 +62,7 @@ export function PptxSlide({
       data-pptx-slide-id={slide.slideId}
       inert={!interactive}
     >
+      {fontCss && <style data-pptx-font-map="">{fontCss}</style>}
       <div
         style={{
           position: "absolute",
@@ -65,6 +75,7 @@ export function PptxSlide({
           height: size.height,
           backgroundColor: "white",
           ...slideTypography,
+          fontFamily,
           pointerEvents: interactive ? undefined : "none",
           userSelect: interactive ? undefined : "none",
         }}

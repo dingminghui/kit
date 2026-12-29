@@ -1,4 +1,5 @@
 export { PptxEditorCanvas } from "./components/editor/PptxEditorCanvas.js";
+export { PptxPresenter } from "./components/PptxPresenter.js";
 export { PptxViewer } from "./components/PptxViewer.js";
 export { PptxSlide } from "./components/slide/PptxSlide.js";
 export type { PptxSlideProps } from "./components/slide/PptxSlide.js";

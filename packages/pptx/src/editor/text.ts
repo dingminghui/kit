@@ -1,21 +1,43 @@
 import type { Editor } from "@tiptap/react";
 import { formattedContent } from "../utils/richText.js";
+import type { RichTextPatch } from "../utils/richTextPatch.js";
+import { safeLink } from "../utils/sanitize.js";
 import type { AttachTextEditor, PptxTextFormatState, UsePptxEditorOptions } from "./types.js";
 
 export const PPTX_KEEP_TEXT_EDIT_ATTR = "data-pptx-keep-text-edit";
 
+function readListType(editor: Editor): PptxTextFormatState["list"] {
+  if (editor.isActive("bulletList")) return "bullet";
+  if (editor.isActive("orderedList")) return "ordered";
+  return null;
+}
+
+function parseNullableNumber(value: unknown): number | null {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const parsed = parseFloat(String(value));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function readFormat(editor: Editor): PptxTextFormatState {
   const attrs = editor.getAttributes("textStyle");
+  const paragraph = editor.getAttributes("paragraph");
+  const linkAttrs = editor.getAttributes("link");
   return {
     bold: editor.isActive("bold"),
     italic: editor.isActive("italic"),
     underline: editor.isActive("underline"),
     strike: editor.isActive("strike"),
+    subscript: editor.isActive("pptxSubscript"),
+    superscript: editor.isActive("pptxSuperscript"),
     color: attrs.color ?? null,
     highlight: attrs.backgroundColor ?? null,
     fontSize: parseFloat(attrs.fontSize) || 12,
     fontFamily: attrs.fontFamily ?? "",
-    align: editor.getAttributes("paragraph").textAlign ?? "left",
+    align: paragraph.textAlign ?? "left",
+    list: readListType(editor),
+    lineHeight: parseNullableNumber(paragraph.rawLineHeight),
+    letterSpacing: parseNullableNumber(attrs.letterSpacing),
+    link: typeof linkAttrs.href === "string" && linkAttrs.href ? linkAttrs.href : null,
   };
 }
 
@@ -23,6 +45,7 @@ export function createTextSession(
   options: () => UsePptxEditorOptions,
   publish: () => void,
   save: (id: string, html: string) => void,
+  applyBatch?: (patch: RichTextPatch) => void,
 ) {
   let editingElementId: string | null = null;
   let activeTextEditor: Editor | null = null;
@@ -74,6 +97,10 @@ export function createTextSession(
   function chain() {
     return activeTextEditor?.chain().focus(undefined, { scrollIntoView: false });
   }
+  function runOrBatch(runEditor: () => void, patch: RichTextPatch) {
+    if (activeTextEditor) runEditor();
+    else applyBatch?.(patch);
+  }
   return {
     start,
     snapshot: () => ({ editingElementId, activeTextEditor, textFormat }),
@@ -81,37 +108,103 @@ export function createTextSession(
       attachTextEditor,
       finishTextEdit,
       toggleBold() {
-        chain()?.toggleBold().run();
+        runOrBatch(() => chain()?.toggleBold().run(), { bold: true });
       },
       toggleItalic() {
-        chain()?.toggleItalic().run();
+        runOrBatch(() => chain()?.toggleItalic().run(), { italic: true });
       },
       toggleUnderline() {
-        chain()?.toggleUnderline().run();
+        runOrBatch(() => chain()?.toggleUnderline().run(), { underline: true });
       },
       toggleStrike() {
-        chain()?.toggleStrike().run();
+        runOrBatch(() => chain()?.toggleStrike().run(), { strike: true });
+      },
+      toggleSubscript() {
+        chain()?.toggleMark("pptxSubscript").run();
+      },
+      toggleSuperscript() {
+        chain()?.toggleMark("pptxSuperscript").run();
+      },
+      toggleBulletList() {
+        chain()?.toggleBulletList().run();
+      },
+      toggleOrderedList() {
+        chain()?.toggleOrderedList().run();
+      },
+      indentList() {
+        chain()?.sinkListItem("listItem").run();
+      },
+      outdentList() {
+        chain()?.liftListItem("listItem").run();
       },
       setTextColor(color: string) {
-        if (color) chain()?.setColor(color).run();
-        else chain()?.unsetColor().run();
+        runOrBatch(
+          () => {
+            if (color) chain()?.setColor(color).run();
+            else chain()?.unsetColor().run();
+          },
+          { color: color || null },
+        );
       },
       setTextHighlight(color: string) {
-        if (color) chain()?.setBackgroundColor(color).run();
-        else chain()?.unsetBackgroundColor().run();
+        runOrBatch(
+          () => {
+            if (color) chain()?.setBackgroundColor(color).run();
+            else chain()?.unsetBackgroundColor().run();
+          },
+          { highlight: color || null },
+        );
       },
       setFontSize(pt: number) {
-        if (Number.isFinite(pt) && pt > 0)
-          chain()
-            ?.setFontSize(pt + "px")
-            .run();
+        if (!Number.isFinite(pt) || pt <= 0) return;
+        runOrBatch(
+          () =>
+            chain()
+              ?.setFontSize(pt + "px")
+              .run(),
+          { fontSize: pt },
+        );
       },
       setFontFamily(family: string) {
-        if (family) chain()?.setFontFamily(family).run();
-        else chain()?.unsetFontFamily().run();
+        runOrBatch(
+          () => {
+            if (family) chain()?.setFontFamily(family).run();
+            else chain()?.unsetFontFamily().run();
+          },
+          { fontFamily: family || null },
+        );
       },
       setTextAlign(align: string) {
-        chain()?.setTextAlign(align).run();
+        runOrBatch(() => chain()?.setTextAlign(align).run(), { align });
+      },
+      setLineHeight(multiple: number | null) {
+        const valid =
+          multiple !== null && Number.isFinite(multiple) && multiple > 0 ? multiple : null;
+        runOrBatch(
+          () => {
+            chain()
+              ?.updateAttributes("paragraph", { rawLineHeight: valid ? String(valid) : null })
+              .run();
+          },
+          { lineHeight: valid },
+        );
+      },
+      setLetterSpacing(px: number | null) {
+        const valid = px !== null && Number.isFinite(px) ? px : null;
+        runOrBatch(
+          () => {
+            chain()
+              ?.setMark("textStyle", { letterSpacing: valid !== null ? `${valid}px` : null })
+              .removeEmptyTextStyle()
+              .run();
+          },
+          { letterSpacing: valid },
+        );
+      },
+      setLink(url: string | null) {
+        const cleaned = url ? safeLink(url.trim()) : undefined;
+        if (cleaned) chain()?.setLink({ href: cleaned }).run();
+        else chain()?.unsetLink().run();
       },
     },
   };

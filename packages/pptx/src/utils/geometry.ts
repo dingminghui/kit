@@ -134,3 +134,44 @@ export function computeSnapGuides(
   const y = snapAxis(rect.top, rect.height, ys, 5 / scale);
   return { left: x.position, top: y.position, vertical: x.lines, horizontal: y.lines };
 }
+
+export function scaleElementsGroup<T extends Geometry & { uid: string }>(
+  items: T[],
+  beforeBox: Rect,
+  afterBox: Rect,
+  minSize = 16,
+): (Geometry & { uid: string })[] {
+  const sx = beforeBox.width > 0 ? afterBox.width / beforeBox.width : 1;
+  const sy = beforeBox.height > 0 ? afterBox.height / beforeBox.height : 1;
+  return items.map((item) => ({
+    uid: item.uid,
+    left: afterBox.left + (item.left - beforeBox.left) * sx,
+    top: afterBox.top + (item.top - beforeBox.top) * sy,
+    width: Math.max(minSize, item.width * sx),
+    height: Math.max(minSize, item.height * sy),
+    rotate: item.rotate,
+  }));
+}
+
+export function rotateElementsGroup<T extends Geometry & { uid: string }>(
+  items: T[],
+  origin: Point,
+  deltaDeg: number,
+): (Geometry & { uid: string })[] {
+  return items.map((item) => {
+    const itemCenter = center(item);
+    const rotated = rotateVector(
+      { x: itemCenter.x - origin.x, y: itemCenter.y - origin.y },
+      deltaDeg,
+    );
+    const nextRotate = ((((item.rotate ?? 0) + deltaDeg) % 360) + 360) % 360;
+    return {
+      uid: item.uid,
+      left: origin.x + rotated.x - item.width / 2,
+      top: origin.y + rotated.y - item.height / 2,
+      width: item.width,
+      height: item.height,
+      rotate: nextRotate,
+    };
+  });
+}
