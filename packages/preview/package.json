@@ -70,6 +70,7 @@
     "docx-preview": "^0.4.1",
     "exceljs": "^4.4.0",
     "pdfjs-dist": "6.5.438",
+    "pptxtojson": "^3.0.3",
     "react-pdf": "^11.1.0",
     "ssf": "^0.11.2"
   }

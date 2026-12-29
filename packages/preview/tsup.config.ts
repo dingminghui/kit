@@ -18,6 +18,6 @@ export default defineConfig({
     "lucide-react",
     "clsx",
     "tailwind-merge",
-    /^(@tanstack\/react-virtual|react-pdf|pdfjs-dist|docx-preview|jszip|exceljs|ssf)(\/|$)/,
+    /^(@tanstack\/react-virtual|react-pdf|pdfjs-dist|docx-preview|jszip|exceljs|ssf|pptxtojson)(\/|$)/,
   ],
 });

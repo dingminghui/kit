@@ -1,0 +1,70 @@
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PptxSearchState, PptxViewMode } from "../types.js";
+import { findMatches, highlightMatches } from "../utils/search.js";
+import type { usePptxViewport } from "./usePptxViewport.js";
+
+export function usePptxSearch(
+  slideTexts: string[],
+  viewMode: PptxViewMode,
+  { viewport, slide, navigate }: ReturnType<typeof usePptxViewport>,
+): PptxSearchState {
+  const [query, setQuery] = useState("");
+  const [selection, setSelection] = useState({ index: 0 });
+  const keyword = query.trim();
+  const matches = useMemo(() => findMatches(slideTexts, keyword), [slideTexts, keyword]);
+  const count = matches.length;
+  const active = matches[selection.index];
+  const mountedSlide = viewMode === "single" ? slide : 0;
+  const highlights = useRef<HTMLElement[][]>([]);
+  const pending = useRef(false);
+
+  useLayoutEffect(() => {
+    const root = viewport.current;
+    if (!root || !matches.length) return;
+    const result = highlightMatches(root, slideTexts, matches);
+    highlights.current = result.marks;
+    return () => {
+      result.clear();
+      highlights.current = [];
+    };
+  }, [viewport, slideTexts, matches, mountedSlide]);
+
+  useLayoutEffect(() => {
+    if (!active) return;
+    const marks = highlights.current[selection.index] ?? [];
+    for (const mark of marks) mark.dataset.active = "true";
+    if (pending.current) {
+      // 单页模式先切页，目标页挂载后再定位到具体文字。
+      pending.current = mountedSlide !== 0 && mountedSlide !== active.slideNumber;
+      navigate(active.slideNumber, marks[0]);
+    }
+    return () => {
+      for (const mark of marks) delete mark.dataset.active;
+    };
+  }, [active, selection, navigate, mountedSlide]);
+
+  function changeQuery(value: string) {
+    setQuery(value);
+    if (value.trim() === keyword) return;
+    pending.current = !!value.trim();
+    setSelection({ index: 0 });
+  }
+  function move(step: number) {
+    if (!count) return;
+    pending.current = true;
+    setSelection((prev) => ({ index: (prev.index + step + count) % count }));
+  }
+  let status = "";
+  if (count) status = `${selection.index + 1} / ${count}`;
+  else if (keyword) status = "无匹配";
+  return {
+    query,
+    matches,
+    count,
+    activeMatchIndex: selection.index,
+    status,
+    changeQuery,
+    goToPrevMatch: () => move(-1),
+    goToNextMatch: () => move(1),
+  };
+}
