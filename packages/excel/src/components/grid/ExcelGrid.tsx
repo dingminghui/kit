@@ -11,7 +11,7 @@ interface GridProps {
   viewport: RefObject<HTMLDivElement | null>;
   position: Position;
   onSelect: (position: Position) => void;
-  onKeyDown: KeyboardEventHandler;
+  onKeyDown?: KeyboardEventHandler;
   scale: number;
   gridLines: boolean;
   wrap: boolean;

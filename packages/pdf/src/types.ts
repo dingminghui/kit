@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import type { CSSProperties, Ref } from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
 export type PreviewSource = string | File | Blob | ArrayBuffer | Uint8Array;
 export type PdfStatus = "idle" | "loading" | "ready" | "error";
 export interface PdfSearchState {
@@ -23,7 +23,9 @@ export interface PdfViewerProps {
   httpHeaders?: Record<string, string>;
   withCredentials?: boolean;
   searchQuery?: string;
+  activeMatchIndex?: number;
   onSearchStateChange?: (state: PdfSearchState) => void;
+  renderPageOverlay?: (context: PdfPageOverlayContext) => ReactNode;
   fitMode?: PdfFitMode;
   minScale?: number;
   maxScale?: number;
@@ -50,6 +52,7 @@ export interface PdfViewerHandle {
   reload(): void;
   searchNext(): void;
   searchPrev(): void;
+  goToMatch(index: number): void;
   /** 通过 onSearchStateChange 请求清空，宿主需同步更新 searchQuery。 */
   clearSearch(): void;
   goToPage(page: number): void;
@@ -75,6 +78,14 @@ export interface PdfOutlineItem {
 export type PdfViewMode = "continuous" | "single";
 export type PdfFitMode = "auto" | "fit-width" | "fit-page" | "custom";
 export type PdfRotation = 0 | 90 | 180 | 270;
+
+export interface PdfPageOverlayContext {
+  pageNumber: number;
+  scale: number;
+  width: number;
+  height: number;
+  rotation: PdfRotation;
+}
 
 export interface PdfSize {
   width: number;

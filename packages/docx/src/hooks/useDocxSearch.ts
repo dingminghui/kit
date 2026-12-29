@@ -63,16 +63,24 @@ function highlight(root: ShadowRoot, keyword: string) {
 }
 
 export function useDocxSearch(
-  { searchQuery: query = "", onSearchStateChange }: DocxViewerProps,
+  {
+    searchQuery: query = "",
+    activeMatchIndex: controlledIndex,
+    onSearchStateChange,
+  }: DocxViewerProps,
   root: ShadowRoot | undefined,
   reveal: (element: HTMLElement, center: boolean) => void,
 ) {
   const [result, setResult] = useState<{ root: ShadowRoot; keyword: string; matches: Match[] }>();
-  const [activeMatchIndex, setIndex] = useState(0);
+  const [localIndex, setIndex] = useState(0);
   const keyword = query.trim();
   const matches =
     result && result.root === root && result.keyword === keyword ? result.matches : undefined;
   const count = matches?.length ?? 0;
+  const activeMatchIndex =
+    count > 0
+      ? Math.max(0, Math.min(count - 1, Math.trunc(controlledIndex ?? localIndex) || 0))
+      : 0;
   const active = matches?.[activeMatchIndex];
 
   useLayoutEffect(() => {
@@ -105,13 +113,22 @@ export function useDocxSearch(
     };
   }, [active, reveal]);
 
+  function goToMatch(index: number) {
+    if (!count) return;
+    const next = ((Math.trunc(index) % count) + count) % count;
+    if (next === activeMatchIndex && active) {
+      reveal(active[0], true);
+      return;
+    }
+    if (controlledIndex === undefined) setIndex(next);
+    else onSearchStateChange?.({ query, count, activeIndex: next, status: "ready" });
+  }
   function move(step: number) {
-    if (count === 1 && active) reveal(active[0], true);
-    else if (count) setIndex((index) => (index + step + count) % count);
+    goToMatch(activeMatchIndex + step);
   }
 
   let status: "idle" | "searching" | "ready" = "idle";
   if (keyword && root) status = matches ? "ready" : "searching";
   const clearSearch = useSearchState(query, count, activeMatchIndex, status, onSearchStateChange);
-  return { clearSearch, searchNext: () => move(1), searchPrev: () => move(-1) };
+  return { clearSearch, goToMatch, searchNext: () => move(1), searchPrev: () => move(-1) };
 }

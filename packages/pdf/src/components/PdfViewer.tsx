@@ -115,6 +115,7 @@ function PdfDocument(props: PdfViewerProps & { reload: () => void }) {
       prevPage: () => controls.current?.prevPage(),
       searchNext: () => controls.current?.searchNext(),
       searchPrev: () => controls.current?.searchPrev(),
+      goToMatch: (index) => controls.current?.goToMatch(index),
       clearSearch: () => controls.current?.clearSearch(),
     }),
     [events],

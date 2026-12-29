@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import type { DocxLayout, DocxRenderOptions } from "../types.js";
+import type { DocxLayout, DocxRenderOptions, DocxViewerProps } from "../types.js";
 import { releaseDocxResources, renderDocx } from "../utils/render.js";
 
 interface DocxCanvasProps {
@@ -7,6 +7,7 @@ interface DocxCanvasProps {
   options: DocxRenderOptions;
   layout?: DocxLayout;
   scale: number;
+  renderOverlay?: DocxViewerProps["renderOverlay"];
   onMeasure: (layout: DocxLayout) => void;
   onError: (error: Error) => void;
 }
@@ -16,6 +17,7 @@ export function DocxCanvas({
   options,
   layout,
   scale,
+  renderOverlay,
   onMeasure,
   onError,
 }: DocxCanvasProps) {
@@ -61,6 +63,8 @@ export function DocxCanvas({
     };
   }, [buffer, options, onMeasure, onError]);
 
+  const width = (layout?.width ?? 0) * scale;
+  const height = (layout?.height ?? 0) * scale;
   return (
     <div
       data-docx-pages=""
@@ -68,8 +72,8 @@ export function DocxCanvas({
         position: "relative",
         marginInline: "auto",
         overflow: "clip",
-        width: (layout?.width ?? 0) * scale,
-        height: (layout?.height ?? 0) * scale,
+        width,
+        height,
       }}
     >
       <div
@@ -84,6 +88,11 @@ export function DocxCanvas({
           transform: `scale(${scale})`,
         }}
       />
+      {layout && renderOverlay && (
+        <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 20 }}>
+          {renderOverlay({ scale, width, height, numPages: layout.pages.length })}
+        </div>
+      )}
     </div>
   );
 }

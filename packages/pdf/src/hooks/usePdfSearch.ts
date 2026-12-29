@@ -8,7 +8,11 @@ import { useSearchState } from "./useSearchState.js";
 
 /** 按文档缓存索引任务，连续输入时复用已加载和正在加载的页面。 */
 export function usePdfSearch(
-  { searchQuery: query = "", onSearchStateChange }: PdfViewerProps,
+  {
+    searchQuery: query = "",
+    activeMatchIndex: controlledIndex,
+    onSearchStateChange,
+  }: PdfViewerProps,
   pdf: PDFDocumentProxy,
   navigate: (page: number, keepPosition?: boolean) => void,
   viewport: RefObject<HTMLDivElement | null>,
@@ -17,7 +21,7 @@ export function usePdfSearch(
 
   const [result, setResult] = useState<ReturnType<typeof searchPages>>();
   const [failed, setFailed] = useState(false);
-  const [activeMatchIndex, setActive] = useState(0);
+  const [localIndex, setActive] = useState(0);
   const keyword = query.trim();
 
   const [previous, setPrevious] = useState(keyword);
@@ -62,6 +66,10 @@ export function usePdfSearch(
   }, [cache, pdf, keyword]);
 
   const count = result?.matches.length ?? 0;
+  const activeMatchIndex =
+    count > 0
+      ? Math.max(0, Math.min(count - 1, Math.trunc(controlledIndex ?? localIndex) || 0))
+      : 0;
   const active = result?.matches[activeMatchIndex];
   const pending = useRef<PdfMatch | undefined>(undefined);
 
@@ -90,12 +98,26 @@ export function usePdfSearch(
     [viewport],
   );
 
-  function move(step: number) {
-    if (count === 1 && active) {
+  function goToMatch(index: number) {
+    if (!count) return;
+    const next = ((Math.trunc(index) % count) + count) % count;
+    if (next === activeMatchIndex && active) {
       pending.current = active;
       navigate(active.pageNumber, true);
       reveal(active);
-    } else if (count) setActive((index) => (index + step + count) % count);
+      return;
+    }
+    if (controlledIndex === undefined) setActive(next);
+    else
+      onSearchStateChange?.({
+        query,
+        count,
+        activeIndex: next,
+        status: "ready",
+      });
+  }
+  function move(step: number) {
+    goToMatch(activeMatchIndex + step);
   }
   let status: PdfSearchState["status"] = "idle";
   if (failed) status = "error";
@@ -106,6 +128,7 @@ export function usePdfSearch(
     highlights: result?.highlights,
     reveal,
     clearSearch,
+    goToMatch,
     searchNext: () => move(1),
     searchPrev: () => move(-1),
   };

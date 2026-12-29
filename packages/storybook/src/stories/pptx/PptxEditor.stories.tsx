@@ -3,36 +3,58 @@ import { PptxEditorCanvas, usePptxDocument, usePptxEditor } from "@kit/pptx";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { PanelLeft, PanelRight, PanelsTopLeft } from "lucide-react";
 import { useState } from "react";
-import { Heading } from "../../components/Workbench.js";
+import { Heading, SamplePicker } from "../../components/Workbench.js";
 import { ToolbarButton } from "../../components/ui/ToolbarButton.js";
 import { Inspector } from "./components/editor/Inspector.js";
 import { Slides } from "./components/editor/Slides.js";
 import { ExportButton, Toolbar } from "./components/editor/Toolbar.js";
-import { DECK_FINAL_TITLE, DECK_FINAL_URL } from "./utils/deck.js";
+import { DECK_FINAL_FILE, DECK_FINAL_TITLE, PPTX_DEMO_FILES, pptxSampleUrl } from "./utils/deck.js";
 
-function EditorLoader() {
-  const doc = usePptxDocument({ source: DECK_FINAL_URL });
+function EditorHost() {
+  const [file, setFile] = useState(DECK_FINAL_FILE);
+  return <EditorLoader key={file} file={file} onFileChange={setFile} />;
+}
+
+function EditorLoader({
+  file,
+  onFileChange,
+}: {
+  file: string;
+  onFileChange: (next: string) => void;
+}) {
+  const doc = usePptxDocument({ source: pptxSampleUrl(file) });
   if (doc.error) {
     return (
       <main className="studio grid place-items-center text-sm text-danger">
-        加载 deck_final.pptx 失败：{doc.error.message}
+        加载 {file} 失败：{doc.error.message}
       </main>
     );
   }
   if (!doc.presentation || !doc.assets) {
     return (
       <main className="studio grid place-items-center text-sm text-secondary">
-        正在加载 deck_final.pptx…
+        正在加载 {file}…
       </main>
     );
   }
-  return <Editor initialPresentation={doc.presentation} assets={doc.assets} />;
+  return (
+    <Editor
+      file={file}
+      onFileChange={onFileChange}
+      initialPresentation={doc.presentation}
+      assets={doc.assets}
+    />
+  );
 }
 
 function Editor({
+  file,
+  onFileChange,
   initialPresentation,
   assets,
 }: {
+  file: string;
+  onFileChange: (next: string) => void;
   initialPresentation: PptxPresentation;
   assets: AssetRegistry;
 }) {
@@ -40,7 +62,7 @@ function Editor({
   const editor = usePptxEditor({
     initialPresentation,
     assets,
-    fileName: "deck_final.pptx",
+    fileName: file,
     slideIndex,
     onSlideChange: setSlideIndex,
   });
@@ -49,9 +71,11 @@ function Editor({
     () => typeof window === "undefined" || window.innerWidth >= 620,
   );
   const slide = editor.activeSlide;
+  const title = file === DECK_FINAL_FILE ? DECK_FINAL_TITLE : file;
   return (
     <main className="studio">
-      <Heading icon={PanelsTopLeft} title={DECK_FINAL_TITLE}>
+      <Heading icon={PanelsTopLeft} title={title}>
+        <SamplePicker files={PPTX_DEMO_FILES} file={file} change={onFileChange} />
         <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-secondary">
           {editor.isDirty ? "未保存" : "已保存"}
         </span>
@@ -106,5 +130,5 @@ export default {
 } satisfies Meta;
 export const ControlledEditorWorkbench: StoryObj = {
   name: "受控编辑工作台",
-  render: () => <EditorLoader />,
+  render: () => <EditorHost />,
 };

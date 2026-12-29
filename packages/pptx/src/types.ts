@@ -90,6 +90,7 @@ export interface PptxViewerProps extends PptxDocumentOptions, PptxViewportProps 
   slide?: number;
   viewMode?: PptxViewMode;
   searchQuery?: string;
+  activeMatchIndex?: number;
   fileName?: string;
   viewerRef?: Ref<PptxViewerHandle>;
   onSlideChange?: (slide: number) => void;
@@ -101,6 +102,7 @@ export interface PptxViewerHandle {
   prevSlide(): void;
   searchNext(): void;
   searchPrev(): void;
+  goToMatch(index: number): void;
   clearSearch(): void;
   download(fileName?: string): Promise<void>;
   reload(): void;
@@ -110,8 +112,20 @@ export interface PptxCanvasOverlayContext {
   size: PptxSize;
 }
 
+export interface PptxCanvasInteractions {
+  drag?: boolean;
+  resize?: boolean;
+  rotate?: boolean;
+  marquee?: boolean;
+  inlineText?: boolean;
+  keyboard?: boolean;
+}
+
 export interface PptxEditorCanvasProps extends PptxViewportProps {
   editor: PptxEditorController;
+  readOnly?: boolean;
+  disableKeyboard?: boolean;
+  interactions?: PptxCanvasInteractions;
   visibleElementIds?: ReadonlySet<string>;
   enteringElementIds?: ReadonlySet<string>;
   renderOverlay?: (context: PptxCanvasOverlayContext) => ReactNode;

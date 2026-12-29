@@ -8,18 +8,29 @@ export function usePptxSearch(
   searchQuery: string,
   viewMode: PptxViewMode,
   { viewport, slide, navigate }: ReturnType<typeof usePptxViewport>,
+  controlledIndex?: number,
 ) {
   const [query, setQuery] = useState(searchQuery);
   const [selection, setSelection] = useState({ index: 0 });
   const keyword = query.trim();
   const matches = useMemo(() => findMatches(slideTexts, keyword), [slideTexts, keyword]);
   const count = matches.length;
-  const activeIndex = Math.max(0, Math.min(selection.index, count - 1));
+  const activeIndex =
+    count > 0
+      ? Math.max(0, Math.min(count - 1, Math.trunc(controlledIndex ?? selection.index) || 0))
+      : 0;
   const active = matches[activeIndex];
   const mountedSlide = viewMode === "single" ? slide : 0;
   const highlights = useRef<HTMLElement[][]>([]);
   const pending = useRef(!!searchQuery.trim());
   const previousQuery = useRef(searchQuery);
+  const previousControlled = useRef(controlledIndex);
+
+  useLayoutEffect(() => {
+    if (previousControlled.current === controlledIndex) return;
+    previousControlled.current = controlledIndex;
+    if (controlledIndex !== undefined && count > 0) pending.current = true;
+  }, [controlledIndex, count]);
 
   useLayoutEffect(() => {
     const root = viewport.current;
@@ -58,10 +69,14 @@ export function usePptxSearch(
     pending.current = false;
     setSelection({ index: 0 });
   }
-  function move(step: number) {
+  function goToMatch(target: number) {
     if (!count) return;
     pending.current = true;
-    setSelection({ index: (activeIndex + step + count) % count });
+    const next = ((Math.trunc(target) % count) + count) % count;
+    setSelection({ index: next });
+  }
+  function move(step: number) {
+    goToMatch(activeIndex + step);
   }
   let status = "";
   if (count) status = `${activeIndex + 1} / ${count}`;
@@ -76,5 +91,11 @@ export function usePptxSearch(
     }),
     [query, matches, count, activeIndex, status],
   );
-  return { state, clearSearch, goToPrevMatch: () => move(-1), goToNextMatch: () => move(1) };
+  return {
+    state,
+    clearSearch,
+    goToMatch,
+    goToPrevMatch: () => move(-1),
+    goToNextMatch: () => move(1),
+  };
 }

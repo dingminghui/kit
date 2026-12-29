@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 
-import type { PdfPageSize, PdfRotation, PdfViewMode } from "../types.js";
+import type { PdfPageSize, PdfRotation, PdfViewMode, PdfViewerProps } from "../types.js";
 import type { PageHighlights, PdfMatch } from "../utils/search.js";
 import { PdfSheet } from "./PdfSheet.js";
 
@@ -16,6 +16,7 @@ export interface PdfPageListProps {
   renderEnd: number;
   renderTextLayer: boolean;
   renderAnnotationLayer: boolean;
+  renderPageOverlay?: PdfViewerProps["renderPageOverlay"];
   highlights?: Map<number, PageHighlights>;
   activeMatch?: PdfMatch;
   scaleFor: (pageNumber: number) => number;
@@ -36,6 +37,7 @@ export function PdfPageList({
   renderEnd,
   renderTextLayer,
   renderAnnotationLayer,
+  renderPageOverlay,
   highlights,
   activeMatch,
   scaleFor,
@@ -82,6 +84,7 @@ export function PdfPageList({
               rotation={rotation}
               renderTextLayer={renderTextLayer}
               renderAnnotationLayer={renderAnnotationLayer}
+              renderPageOverlay={renderPageOverlay}
               onLoadError={onLoadError}
               onMeasure={onMeasure}
             />

@@ -1,9 +1,17 @@
 import type { PptxPresentation, StreamSseEvent } from "@kit/pptx";
 import { usePptxEditor, usePptxReveal, usePptxStream } from "@kit/pptx";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { buildRegeneratedSlide, DECK_FINAL_TITLE, loadDeckFinal, pageId } from "../utils/deck.js";
+import {
+  buildRegeneratedSlide,
+  DECK_FINAL_FILE,
+  DECK_FINAL_TITLE,
+  loadDeck,
+  pageId,
+} from "../utils/deck.js";
 
 export interface UseGenerationOptions {
+  /** 要流式模拟的样例文件名，默认 deck_final.pptx */
+  file?: string;
   /** 指定模拟单页失败的 0-based 页码；默认不注入失败，全量正常生成 */
   failedPageIndex?: number;
   /** 模拟中途发生不可恢复的全局流中断错误 */
@@ -19,6 +27,7 @@ const BACKGROUND_STREAM_DELAY_MS = 650;
 
 export function useGeneration(options: UseGenerationOptions = {}) {
   const {
+    file = DECK_FINAL_FILE,
     failedPageIndex,
     fatalAtPageIndex,
     enableReveal = true,
@@ -31,7 +40,7 @@ export function useGeneration(options: UseGenerationOptions = {}) {
   const [revealPlaying, setRevealPlaying] = useState(false);
   const [revealStep, setRevealStep] = useState(0);
   const [deliveryTick, setDeliveryTick] = useState(0);
-  const [message, setMessage] = useState("点击「模拟流式生成」，基于 deck_final.pptx 逐页流式渲染");
+  const [message, setMessage] = useState(`点击「模拟流式生成」，基于 ${file} 逐页流式渲染`);
   const [events, setEvents] = useState<string[]>([]);
   const [loadingDeck, setLoadingDeck] = useState(false);
 
@@ -57,7 +66,7 @@ export function useGeneration(options: UseGenerationOptions = {}) {
   }, []);
 
   const editor = usePptxEditor({
-    fileName: "deck_final.pptx",
+    fileName: file,
     slideIndex,
     onSlideChange: setSlideIndex,
     onPresentationChange(_, { source, version }) {
@@ -166,10 +175,14 @@ export function useGeneration(options: UseGenerationOptions = {}) {
       stream.pushEvent(readyEvent);
       if (shouldFocusNewSlide && insertedIndex !== undefined) {
         setSlideIndex(insertedIndex);
+        if (enableReveal) {
+          setRevealStep(0);
+          setRevealPlaying(true);
+        }
       }
       setDeliveryTick((n) => n + 1);
     },
-    [appendDeckSlide, failedPageIndex, fatalAtPageIndex, stream.pushEvent],
+    [appendDeckSlide, enableReveal, failedPageIndex, fatalAtPageIndex, stream.pushEvent],
   );
 
   // 自动翻页开启时：等待当前页逐块绘制完成后再推送并切到下一页，避免侧边栏抢跑提前出现。
@@ -221,13 +234,15 @@ export function useGeneration(options: UseGenerationOptions = {}) {
     reveal.resetCompleted();
     setEvents([]);
     setSlideIndex(0);
+    setRevealStep(0);
+    setRevealPlaying(false);
     setAutoAdvance(defaultAutoAdvance);
 
     setLoadingDeck(true);
-    setMessage("正在解析 deck_final.pptx 真实素材…");
+    setMessage(`正在解析 ${file} 真实素材…`);
     let deck: PptxPresentation;
     try {
-      deck = await loadDeckFinal();
+      deck = await loadDeck(file);
       deckRef.current = deck;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "样例加载失败");
@@ -251,7 +266,7 @@ export function useGeneration(options: UseGenerationOptions = {}) {
       type: "init",
       taskId,
       totalSlides: total,
-      title: DECK_FINAL_TITLE,
+      title: file === DECK_FINAL_FILE ? DECK_FINAL_TITLE : file,
       size: deck.size,
       themeColors: deck.themeColors,
     });

@@ -23,6 +23,8 @@ export interface ExcelViewerProps {
   httpHeaders?: Record<string, string>;
   withCredentials?: boolean;
   searchQuery?: string;
+  activeMatchIndex?: number;
+  disableKeyboard?: boolean;
   onSearchStateChange?: (state: ExcelSearchState) => void;
 
   sheetIndex?: number;
@@ -39,6 +41,7 @@ export interface ExcelViewerHandle {
   reload(): void;
   searchNext(): void;
   searchPrev(): void;
+  goToMatch(index: number): void;
   /** 通过 onSearchStateChange 请求清空，宿主需同步更新 searchQuery。 */
   clearSearch(): void;
 

@@ -18,13 +18,21 @@ function findMatches(sheet: Sheet, query: string) {
 export function useExcelSearch(
   sheet: Sheet,
   select: (value: Position) => void,
-  { searchQuery: query = "", onSearchStateChange }: ExcelViewerProps,
+  {
+    searchQuery: query = "",
+    activeMatchIndex: controlledIndex,
+    onSearchStateChange,
+  }: ExcelViewerProps,
 ) {
   const matches = useMemo(() => findMatches(sheet, query.trim()), [sheet, query]);
   const hits = useMemo(() => new Set(matches), [matches]);
   const [current, setCurrent] = useState({ matches, index: 0 });
-  const index = current.matches === matches ? current.index : 0;
+  const localIndex = current.matches === matches ? current.index : 0;
   const count = matches.length;
+  const index =
+    count > 0
+      ? Math.max(0, Math.min(count - 1, Math.trunc(controlledIndex ?? localIndex) || 0))
+      : 0;
   const active = matches[index];
   useLayoutEffect(() => {
     if (active) select(active);
@@ -36,13 +44,31 @@ export function useExcelSearch(
     query.trim() ? "ready" : "idle",
     onSearchStateChange,
   );
-  function move(step: number) {
-    if (count === 1) select(matches[0]);
-    if (count > 1)
-      setCurrent((value) => ({
-        matches,
-        index: ((value.matches === matches ? value.index : 0) + step + count) % count,
-      }));
+  function goToMatch(target: number) {
+    if (!count) return;
+    const next = ((Math.trunc(target) % count) + count) % count;
+    if (next === index && active) {
+      select(active);
+      return;
+    }
+    if (controlledIndex === undefined) setCurrent({ matches, index: next });
+    else
+      onSearchStateChange?.({
+        query,
+        count,
+        activeIndex: next,
+        status: query.trim() ? "ready" : "idle",
+      });
   }
-  return { hits, active, clearSearch, searchNext: () => move(1), searchPrev: () => move(-1) };
+  function move(step: number) {
+    goToMatch(index + step);
+  }
+  return {
+    hits,
+    active,
+    clearSearch,
+    goToMatch,
+    searchNext: () => move(1),
+    searchPrev: () => move(-1),
+  };
 }

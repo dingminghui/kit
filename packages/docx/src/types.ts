@@ -1,4 +1,4 @@
-import type { CSSProperties, Ref } from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
 
 export type PreviewSource = string | File | Blob | ArrayBuffer | Uint8Array;
 export type DocxStatus = "idle" | "loading" | "ready" | "error";
@@ -23,7 +23,9 @@ export interface DocxViewerProps extends DocxRenderOptions {
   httpHeaders?: Record<string, string>;
   withCredentials?: boolean;
   searchQuery?: string;
+  activeMatchIndex?: number;
   onSearchStateChange?: (state: DocxSearchState) => void;
+  renderOverlay?: (context: DocxOverlayContext) => ReactNode;
   fitMode?: DocxFitMode;
   minScale?: number;
   maxScale?: number;
@@ -38,6 +40,7 @@ export interface DocxViewerHandle {
   reload(): void;
   searchNext(): void;
   searchPrev(): void;
+  goToMatch(index: number): void;
   /** 通过 onSearchStateChange 请求清空，宿主需同步更新 searchQuery。 */
   clearSearch(): void;
   goToPage(page: number): void;
@@ -65,6 +68,13 @@ export interface DocxOutlineItem {
   pageNumber: number;
   element: HTMLElement;
   items: DocxOutlineItem[];
+}
+
+export interface DocxOverlayContext {
+  scale: number;
+  width: number;
+  height: number;
+  numPages: number;
 }
 
 export interface DocxLayout {

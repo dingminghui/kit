@@ -39,7 +39,7 @@ const config: StorybookConfig = {
       resolve: {
         alias: [
           {
-            find: /^@kit\/(image|pdf|docx|excel|pptx)$/,
+            find: /^@kit\/(pdf|docx|excel|pptx)$/,
             replacement: fileURLToPath(new URL("../../$1/src/index.ts", import.meta.url)),
           },
         ],

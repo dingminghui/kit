@@ -37,10 +37,10 @@ export function PptxMoveableControls({
       ref={moveableRef}
       target={targets.length === 1 ? targets[0] : targets}
       origin={false}
-      dragArea
-      draggable
-      resizable={targets.length === 1}
-      rotatable={targets.length === 1}
+      dragArea={canvas.capabilities.drag}
+      draggable={canvas.capabilities.drag}
+      resizable={canvas.capabilities.resize && targets.length === 1}
+      rotatable={canvas.capabilities.rotate && targets.length === 1}
       keepRatio={keepRatio}
       throttleRotate={shiftDown ? 15 : 0}
       snappable

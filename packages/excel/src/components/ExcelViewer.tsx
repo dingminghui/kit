@@ -30,7 +30,7 @@ function Worksheet({
       viewport={viewport}
       position={position}
       onSelect={select}
-      onKeyDown={onKeyDown}
+      onKeyDown={options.disableKeyboard ? undefined : onKeyDown}
       hits={hits}
       active={active}
       scale={scale > 0 && Number.isFinite(scale) ? scale : 1}
@@ -90,6 +90,7 @@ export function ExcelViewer(props: ExcelViewerProps) {
       },
       searchNext: () => controls.current?.searchNext(),
       searchPrev: () => controls.current?.searchPrev(),
+      goToMatch: (index) => controls.current?.goToMatch(index),
       clearSearch: () => controls.current?.clearSearch(),
     }),
     [handle],

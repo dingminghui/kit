@@ -6,7 +6,7 @@ import { createTextRenderer } from "../utils/search.js";
 
 export interface PdfSheetProps extends Pick<
   PdfViewerProps,
-  "renderTextLayer" | "renderAnnotationLayer" | "onLoadError"
+  "renderTextLayer" | "renderAnnotationLayer" | "renderPageOverlay" | "onLoadError"
 > {
   number: number;
   /** 未测量时使用首张纸的尺寸占位 */
@@ -31,6 +31,7 @@ export const PdfSheet = memo(function PdfSheet({
   isVisible,
   renderTextLayer,
   renderAnnotationLayer,
+  renderPageOverlay,
   onLoadError,
   onMeasure,
   highlights,
@@ -46,13 +47,16 @@ export const PdfSheet = memo(function PdfSheet({
   const reveal = useCallback(() => {
     if (active) onReveal(active);
   }, [active, onReveal]);
+  const width = Math.floor(scale * (sideways ? paper.height : paper.width));
+  const height = Math.floor(scale * (sideways ? paper.width : paper.height));
   return (
     <div
       data-sheet={number}
       data-visible={isVisible}
       style={{
-        width: Math.floor(scale * (sideways ? paper.height : paper.width)),
-        height: Math.floor(scale * (sideways ? paper.width : paper.height)),
+        position: "relative",
+        width,
+        height,
       }}
     >
       {isVisible && (
@@ -73,10 +77,15 @@ export const PdfSheet = memo(function PdfSheet({
           onRenderError={onLoadError}
           onLoadSuccess={(pdfPage) => {
             if (natural) return;
-            const { width, height } = pdfPage.getViewport({ scale: 1 });
-            onMeasure(number, { width, height, rotation: pdfPage.rotate });
+            const { width: pageW, height: pageH } = pdfPage.getViewport({ scale: 1 });
+            onMeasure(number, { width: pageW, height: pageH, rotation: pdfPage.rotate });
           }}
         />
+      )}
+      {isVisible && renderPageOverlay && (
+        <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 20 }}>
+          {renderPageOverlay({ pageNumber: number, scale, width, height, rotation })}
+        </div>
       )}
     </div>
   );

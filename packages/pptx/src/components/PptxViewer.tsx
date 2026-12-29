@@ -22,6 +22,7 @@ export function PptxViewer(props: PptxViewerProps) {
     props.searchQuery ?? "",
     viewMode,
     view,
+    props.activeMatchIndex,
   );
   const onSearch = useLatest(props.onSearchStateChange);
   useLayoutEffect(() => {
@@ -33,6 +34,7 @@ export function PptxViewer(props: PptxViewerProps) {
     prevSlide: view.goPrev,
     searchNext: search.goToNextMatch,
     searchPrev: search.goToPrevMatch,
+    goToMatch: search.goToMatch,
     clearSearch: search.clearSearch,
     reload: doc.reload,
     async download(name) {

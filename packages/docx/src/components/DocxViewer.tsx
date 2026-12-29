@@ -26,6 +26,7 @@ export function DocxViewer(props: DocxViewerProps) {
     () => ({
       searchNext: () => handle.current.search.searchNext(),
       searchPrev: () => handle.current.search.searchPrev(),
+      goToMatch: (index) => handle.current.search.goToMatch(index),
       clearSearch: () => handle.current.search.clearSearch(),
       reload: () => handle.current.reload(),
       goToPage: (page) => handle.current.navigate(page),
@@ -64,6 +65,7 @@ export function DocxViewer(props: DocxViewerProps) {
           options={options}
           layout={layout}
           scale={scale}
+          renderOverlay={props.renderOverlay}
           onMeasure={setLayout}
           onError={fail}
         />

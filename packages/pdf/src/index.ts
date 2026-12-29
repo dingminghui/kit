@@ -3,6 +3,7 @@ export { PdfViewer } from "./components/PdfViewer.js";
 export type {
   PdfFitMode,
   PdfOutlineItem,
+  PdfPageOverlayContext,
   PdfRotation,
   PdfSearchState,
   PdfStatus,

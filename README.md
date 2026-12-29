@@ -1,6 +1,6 @@
 # Kit
 
-Kit is a pnpm workspace with a CLI, a Vite + React scaffold, five independent headless React packages and a Storybook 11 workbench.
+Kit is a pnpm workspace with a CLI, a Vite + React scaffold, four independent headless React packages and a Storybook 11 workbench.
 
 ## Packages
 
@@ -8,12 +8,11 @@ Kit is a pnpm workspace with a CLI, a Vite + React scaffold, five independent he
 | ------------ | ---------------- | ------------------------------------------------------ |
 | CLI          | `@kit/cli`       | `kit` binary: `list`, `create`                         |
 | Scaffold     | `@kit/create`    | `kit create` — new Vite + React + TypeScript app       |
-| Image        | `@kit/image`     | Image transforms and pan gestures                      |
 | PDF          | `@kit/pdf`       | PDF rendering, thumbnails, search and outlines         |
 | Word         | `@kit/docx`      | DOCX rendering, heading navigation and search          |
 | Spreadsheet  | `@kit/excel`     | XLSX and CSV grids, sheets, selection and copy         |
 | Presentation | `@kit/pptx`      | Slides, editing, streaming and PPTX export             |
-| Workbench    | `@kit/storybook` | Host UI and interactive examples for all five packages |
+| Workbench    | `@kit/storybook` | Host UI and interactive examples for all four packages |
 
 Each package lives in `packages/<name>` and exposes its public API through `src/index.ts`. The host owns the controlled state, toolbars, sidebars, search inputs, feedback and theme. Consumers can install just the format they need.
 

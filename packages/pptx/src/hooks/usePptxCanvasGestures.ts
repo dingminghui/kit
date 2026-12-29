@@ -11,7 +11,15 @@ export function usePptxCanvasGestures(
   scale: number,
   viewport: RefObject<HTMLDivElement | null>,
 ) {
-  const { editor } = props;
+  const { editor, readOnly = false, disableKeyboard = false, interactions } = props;
+  const capabilities = {
+    drag: !readOnly && (interactions?.drag ?? true),
+    resize: !readOnly && (interactions?.resize ?? true),
+    rotate: !readOnly && (interactions?.rotate ?? true),
+    marquee: !readOnly && (interactions?.marquee ?? true),
+    inlineText: !readOnly && (interactions?.inlineText ?? true),
+    keyboard: !readOnly && !disableKeyboard && (interactions?.keyboard ?? true),
+  };
   const {
     activeSlide,
     activeGroupPath,
@@ -72,8 +80,10 @@ export function usePptxCanvasGestures(
       scale,
     );
     if (!target) return;
-    if (target.editId) editor.startTextEdit(target.editId);
-    else selectElements(target.ids, target.path);
+    if (target.editId) {
+      if (capabilities.inlineText) editor.startTextEdit(target.editId);
+      else selectElements(target.ids, target.path);
+    } else selectElements(target.ids, target.path);
   }
   function contextMenu(event: MouseEvent<HTMLDivElement>) {
     const { item } = hit(event);
@@ -110,7 +120,8 @@ export function usePptxCanvasGestures(
     doubleClick,
     contextMenu,
     exitText,
-    onKeyDown: canvasKeys(editor, cancel),
+    capabilities,
+    onKeyDown: capabilities.keyboard ? canvasKeys(editor, cancel) : undefined,
     previewGeometry(updates: GeometryUpdate[]) {
       if (transforming.current) editor.previewGeometry(updates);
     },

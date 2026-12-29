@@ -1,16 +1,28 @@
 import type { PptxElement, PptxPresentation, PptxSlideData } from "@kit/pptx";
 import { parsePptx } from "@kit/pptx";
 
+export const DECK_FINAL_FILE = "deck_final.pptx";
 export const DECK_FINAL_URL = "/samples/pptx/deck_final.pptx";
 export const DECK_FINAL_TITLE = "左乙拉西坦：癫痫规范化治疗的循证证据链";
+
+export const PPTX_DEMO_FILES = [
+  "deck_final.pptx",
+  "pg-3b1c70f630974227.pptx",
+  "pg-62a3c68040d44f80.pptx",
+  "pg-afc07cf74bab4635.pptx",
+];
+
+export function pptxSampleUrl(file: string) {
+  return `/samples/pptx/${encodeURIComponent(file)}`;
+}
 
 export function pageId(page: number) {
   return "deck-slide-" + page;
 }
 
-export async function loadDeckFinal(): Promise<PptxPresentation> {
-  const response = await fetch(DECK_FINAL_URL);
-  if (!response.ok) throw new Error(`加载样例失败（HTTP ${response.status}）`);
+export async function loadDeck(file = DECK_FINAL_FILE): Promise<PptxPresentation> {
+  const response = await fetch(pptxSampleUrl(file));
+  if (!response.ok) throw new Error(`加载样例 ${file} 失败（HTTP ${response.status}）`);
   const buffer = await response.arrayBuffer();
   const parsed = await parsePptx(buffer);
   return {
@@ -20,6 +32,10 @@ export async function loadDeckFinal(): Promise<PptxPresentation> {
       slideId: pageId(index + 1),
     })),
   };
+}
+
+export function loadDeckFinal(): Promise<PptxPresentation> {
+  return loadDeck(DECK_FINAL_FILE);
 }
 
 /** 为真实幻灯片构造可视化重生成版本，便于直观对比并验证撤销回退 */

@@ -6,16 +6,7 @@ export default {
     layout: "fullscreen",
     options: {
       storySort: {
-        order: [
-          "Packages",
-          [
-            "Image (@kit/image)",
-            "PDF (@kit/pdf)",
-            "Docx (@kit/docx)",
-            "Excel (@kit/excel)",
-            "PPTX (@kit/pptx)",
-          ],
-        ],
+        order: ["Packages", ["PDF", "Docx", "Excel", "PPTX", "Error States"]],
       },
     },
     docs: { story: { inline: false, height: "680px" } },

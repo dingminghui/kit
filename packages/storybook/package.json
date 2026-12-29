@@ -18,7 +18,6 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@kit/docx": "workspace:*",
     "@kit/excel": "workspace:*",
-    "@kit/image": "workspace:*",
     "@kit/pdf": "workspace:*",
     "@kit/pptx": "workspace:*",
     "clsx": "^2.1.1",

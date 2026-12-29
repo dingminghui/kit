@@ -174,7 +174,11 @@ export function usePptxReveal(
     [callbacks],
   );
 
+  const isControlledPlaying = options.playing !== undefined;
+
   useEffect(() => {
+    // 宿主显式传入 playing 时进入严格受控模式，不再由内部 completedSlides 自动改写播放态。
+    if (isControlledPlaying) return;
     if (!shouldReveal || !slideId || totalSteps === 0) {
       updatePlaying(false);
       updateStep(totalSteps);
@@ -187,7 +191,15 @@ export function usePptxReveal(
     }
     updateStep(0);
     updatePlaying(true);
-  }, [shouldReveal, slideId, totalSteps, replaySeed, updatePlaying, updateStep]);
+  }, [
+    isControlledPlaying,
+    shouldReveal,
+    slideId,
+    totalSteps,
+    replaySeed,
+    updatePlaying,
+    updateStep,
+  ]);
 
   useEffect(() => {
     if (!playing || !slideId) return;

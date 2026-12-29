@@ -53,7 +53,7 @@ Codex CLI 运行在本地受限沙箱（`workspace-exec` / `workspace-write`）�
 
 ### 2. 目录划分规范（拒绝平铺）
 
-五个独立的无样式受控包为 `@kit/image`、`@kit/pdf`、`@kit/docx`、`@kit/excel`、`@kit/pptx`。每个包通过自己的 `src/index.ts` 导出公共 API。格式包负责渲染、交互能力与事件通知，宿主通过受控属性、回调、句柄或编辑器控制器管理状态。
+四个独立的无样式受控包为 `@kit/pdf`、`@kit/docx`、`@kit/excel`、`@kit/pptx`。每个包通过自己的 `src/index.ts` 导出公共 API。格式包负责渲染、交互能力与事件通知，宿主通过受控属性、回调、句柄或编辑器控制器管理状态。
 
 ```text
 packages/

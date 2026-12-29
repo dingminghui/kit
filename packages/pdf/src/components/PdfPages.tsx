@@ -87,6 +87,7 @@ export function PdfPages({ pdf, options, controls, onReady, onError }: PagesProp
       renderEnd={renderEnd}
       renderTextLayer={renderTextLayer}
       renderAnnotationLayer={renderAnnotationLayer}
+      renderPageOverlay={options.renderPageOverlay}
       highlights={highlights}
       activeMatch={active}
       scaleFor={scaleFor}

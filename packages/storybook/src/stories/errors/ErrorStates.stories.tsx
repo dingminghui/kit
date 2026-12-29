@@ -1,6 +1,5 @@
 import { DocxViewer } from "@kit/docx";
 import { ExcelViewer } from "@kit/excel";
-import { ImageViewer } from "@kit/image";
 import { PdfViewer } from "@kit/pdf";
 import { PptxEditorCanvas, PptxViewer } from "@kit/pptx";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -13,11 +12,10 @@ import { AiCursorOverlay } from "../pptx/components/stream/AiCursorOverlay.js";
 import { Queue } from "../pptx/components/stream/Queue.js";
 import { useGeneration } from "../pptx/hooks/useGeneration.js";
 
-type FormatKind = "image" | "pdf" | "docx" | "excel" | "pptx";
+type FormatKind = "pdf" | "docx" | "excel" | "pptx";
 type FaultKind = "missing" | "corrupted" | "empty" | "valid";
 
 const FORMAT_LABELS: Record<FormatKind, string> = {
-  image: "Image (@kit/image)",
   pdf: "PDF (@kit/pdf)",
   docx: "Docx (@kit/docx)",
   excel: "Excel (@kit/excel)",
@@ -25,7 +23,6 @@ const FORMAT_LABELS: Record<FormatKind, string> = {
 };
 
 const VALID_SOURCES: Record<FormatKind, string> = {
-  image: `/samples/image/${encodeURIComponent("微信图片_20251208092614_86_31.jpg")}`,
   pdf: `/samples/pdf/${encodeURIComponent("2025-12-08检查单.pdf")}`,
   docx: `/samples/docx/${encodeURIComponent("简要病史.docx")}`,
   excel: `/samples/excel/${encodeURIComponent("投放内容.xlsx")}`,
@@ -33,7 +30,6 @@ const VALID_SOURCES: Record<FormatKind, string> = {
 };
 
 const MISSING_SOURCES: Record<FormatKind, string> = {
-  image: "/samples/image/does-not-exist.png",
   pdf: "/samples/pdf/does-not-exist.pdf",
   docx: "/samples/docx/does-not-exist.docx",
   excel: "/samples/excel/does-not-exist.xlsx",
@@ -41,7 +37,6 @@ const MISSING_SOURCES: Record<FormatKind, string> = {
 };
 
 function makeCorruptedBlob(format: FormatKind): Blob {
-  if (format === "image") return new Blob(["not-a-valid-png"], { type: "image/png" });
   if (format === "pdf") return new Blob(["%PDF-corrupted-body"], { type: "application/pdf" });
   if (format === "docx")
     return new Blob(["corrupted-docx-zip"], {
@@ -90,7 +85,6 @@ function DocumentLoadErrorDemo() {
 
   function renderViewer() {
     const key = `${format}-${fault}-${attempt}`;
-    if (format === "image") return <ImageViewer key={key} {...common} />;
     if (format === "pdf") return <PdfViewer key={key} {...common} />;
     if (format === "docx") return <DocxViewer key={key} {...common} />;
     if (format === "excel") return <ExcelViewer key={key} {...common} />;

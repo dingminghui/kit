@@ -69,14 +69,16 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
   }, [selected, scale, size.width, size.height, targets]);
 
   const editing = selected.find((item) => item.uid === editingElementId);
-  const isEditing = Boolean(editingElementId);
+  const isEditing = Boolean(editingElementId) && canvas.capabilities.inlineText;
+  const allowTransform =
+    canvas.capabilities.drag || canvas.capabilities.resize || canvas.capabilities.rotate;
 
   return (
     <div
       ref={overlay}
       role="group"
       aria-label="幻灯片编辑画布"
-      data-editing-id={editingElementId ?? undefined}
+      data-editing-id={isEditing ? (editingElementId ?? undefined) : undefined}
       data-pptx-overlay=""
       style={{ position: "absolute", inset: 0, touchAction: "none", userSelect: "none" }}
       onContextMenu={canvas.contextMenu}
@@ -98,7 +100,7 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
 
       {activeGroup && <div data-pptx-active-group="" style={proxyStyle(activeGroup, scale)} />}
 
-      {(editing?.type === "text" || editing?.type === "shape") && (
+      {isEditing && (editing?.type === "text" || editing?.type === "shape") && (
         <PptxInlineTextEditor
           key={"edit-" + editing.uid}
           element={editing}
@@ -108,7 +110,7 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
         />
       )}
 
-      {!isEditing && targets.length > 0 && (
+      {!isEditing && allowTransform && targets.length > 0 && (
         <PptxMoveableControls
           moveableRef={moveableRef}
           canvas={canvas}
@@ -119,7 +121,7 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
         />
       )}
 
-      {!isEditing && containerEl && (
+      {!isEditing && canvas.capabilities.marquee && containerEl && (
         <PptxMarqueeSelect
           container={containerEl}
           moveableRef={moveableRef}
