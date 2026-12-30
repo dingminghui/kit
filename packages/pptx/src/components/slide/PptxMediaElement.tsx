@@ -1,8 +1,10 @@
 import type { Audio, Diagram, Video } from "pptxtojson";
 import type { ReactNode } from "react";
+import type { PptxElementMeta } from "../../types.js";
+import { imageSource } from "../../utils/fill.js";
 
 interface MediaProps {
-  element: Audio | Video | Diagram;
+  element: (Audio | Video | Diagram) & PptxElementMeta;
   children?: ReactNode;
 }
 
@@ -23,6 +25,7 @@ export function PptxMediaElement({ element, children }: MediaProps) {
       <video
         controls
         preload="metadata"
+        poster={imageSource(element.posterBlob)}
         aria-label="幻灯片视频"
         style={{ width: "100%", height: "100%" }}
         src={element.blob}

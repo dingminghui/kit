@@ -14,7 +14,6 @@ export async function parsePptx(buffer: ArrayBuffer): Promise<PptxPresentation> 
     videoMode: "blob",
     audioMode: "blob",
   });
-  await attachPreservedNativeOoxml(buffer, slides);
   const presentation: PptxPresentation = {
     slides,
     themeColors,
@@ -26,6 +25,7 @@ export async function parsePptx(buffer: ArrayBuffer): Promise<PptxPresentation> 
     },
   };
   try {
+    await attachPreservedNativeOoxml(buffer, slides);
     presentation.slideTexts = slides.map(extractSlideText);
     return presentation;
   } catch (error) {

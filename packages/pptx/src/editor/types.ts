@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/react";
 import type { BaseElement, Element, Fill, Group, Slide } from "pptxtojson";
 import type {
   PptxElement,
+  PptxElementMeta,
   PptxExportResult,
   PptxExportWarning,
   PptxPresentation,
@@ -13,24 +14,10 @@ import type { ChartElement, ChartPatch } from "../utils/chartEdit.js";
 import type { AssetRegistry } from "../utils/normalize.js";
 import type { createEditorRuntime } from "./runtime.js";
 
-type WithUid<T> = T extends { elements: (infer Child)[] }
-  ? Omit<T, "elements"> & {
-      uid: string;
-      elements: WithUid<Child>[];
-      rotate?: number;
-      locked?: boolean;
-      name?: string;
-      role?: string;
-      rawOoxml?: string;
-    }
-  : T & {
-      uid: string;
-      rotate?: number;
-      locked?: boolean;
-      name?: string;
-      role?: string;
-      rawOoxml?: string;
-    };
+type WithUid<T> = (T extends { elements: (infer Child)[] }
+  ? Omit<T, "elements"> & { elements: WithUid<Child>[] }
+  : T) &
+  PptxElementMeta & { uid: string; rotate?: number };
 
 export type EditableElement = (
   | WithUid<Exclude<BaseElement, { type: "chart" }> | ChartElement>
@@ -41,11 +28,7 @@ export type EditableElement = (
 ) & {
   isFlipH?: boolean;
   isFlipV?: boolean;
-  locked?: boolean;
-  name?: string;
-  role?: string;
-  rawOoxml?: string;
-};
+} & PptxElementMeta;
 export type EditableSlide = Omit<Slide, "elements" | "layoutElements"> & {
   slideId: string;
   sourceSlideNumber?: number;

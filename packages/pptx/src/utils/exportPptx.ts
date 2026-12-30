@@ -314,7 +314,7 @@ async function addElements(ctx: Context, items: EditableElement[]): Promise<stri
           slide.addImage({
             ...box,
             objectName,
-            data: mediaPoster,
+            ...mediaPoster(await ctx.load(item.posterBlob ?? "", ""), box),
             rotate: item.rotate,
             flipH: item.isFlipH,
             flipV: item.isFlipV,

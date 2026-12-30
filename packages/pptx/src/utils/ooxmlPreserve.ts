@@ -2,7 +2,9 @@ import type { Element } from "@xmldom/xmldom";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import JSZip from "jszip";
 import type { PptxElement, PptxSlideData } from "../types.js";
+import { inferImageMime } from "./imageMime.js";
 
+const P14_NS = "http://schemas.microsoft.com/office/powerpoint/2010/main";
 const P_NS = "http://schemas.openxmlformats.org/presentationml/2006/main";
 const R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -24,14 +26,21 @@ function parseXmlDoc(xml: string): Element | null {
   }
 }
 
-function hasMathElement(elements: readonly PptxElement[]): boolean {
-  for (const item of elements) {
-    if (item.type === "math") return true;
-    if ((item.type === "group" || item.type === "diagram") && hasMathElement(item.elements)) {
-      return true;
+type MathElement = Extract<PptxElement, { type: "math" }>;
+type MediaElement = Extract<PptxElement, { type: "audio" | "video" }>;
+
+function collectNativeElements(slide: PptxSlideData) {
+  const math: MathElement[] = [];
+  const media: MediaElement[] = [];
+  function visit(elements: readonly PptxElement[]) {
+    for (const item of elements) {
+      if (item.type === "math") math.push(item);
+      if (item.type === "audio" || item.type === "video") media.push(item);
+      if (item.type === "group" || item.type === "diagram") visit(item.elements);
     }
   }
-  return false;
+  visit(slide.elements);
+  return { math, media };
 }
 
 function hasDanglingRelAttr(node: Element): boolean {
@@ -147,58 +156,94 @@ async function resolveSlidePaths(zip: JSZip): Promise<string[]> {
   return paths;
 }
 
-function attachMathXmlToElements(
-  elements: PptxElement[],
-  byId: Map<string, MathShape>,
-  queue: MathShape[],
-) {
-  for (const item of elements) {
-    if (item.type === "math") {
-      const idKey = item.id ? String(item.id) : "";
-      const matched = byId.get(idKey) ?? queue[0];
-      if (matched) {
-        item.rawOoxml = matched.xml;
-        if (!item.text && matched.fallback) item.text = matched.fallback;
-        byId.delete(matched.id);
-        queue.splice(queue.indexOf(matched), 1);
-      }
-    } else if (item.type === "group" || item.type === "diagram") {
-      attachMathXmlToElements(item.elements, byId, queue);
-    }
+function matchShapes<T extends { id: string }, S extends { id: string }>(items: T[], shapes: S[]) {
+  const byId = new Map<string, S>();
+  for (const shape of shapes) {
+    if (shape.id && !byId.has(shape.id)) byId.set(shape.id, shape);
+  }
+
+  // 先保留所有精确匹配，避免缺少 ID 的元素按顺序取走后续元素的封面或公式。
+  const remaining = new Set(shapes);
+  const matches = items.map((item) => {
+    const shape = byId.get(String(item.id));
+    if (shape && remaining.delete(shape)) return shape;
+  });
+  const queue = remaining.values();
+  return items.map((item, index) => ({ item, shape: matches[index] ?? queue.next().value }));
+}
+
+function extractMediaShapes(root: Element) {
+  const shapes = [];
+  for (const pic of Array.from(root.getElementsByTagNameNS(P_NS, "pic"))) {
+    if (
+      !pic.getElementsByTagNameNS(A_NS, "audioFile").length &&
+      !pic.getElementsByTagNameNS(A_NS, "videoFile").length &&
+      !pic.getElementsByTagNameNS(P14_NS, "media").length
+    )
+      continue;
+
+    const id = pic.getElementsByTagNameNS(P_NS, "cNvPr")[0]?.getAttribute("id")?.trim() ?? "";
+    const fill = pic.getElementsByTagNameNS(P_NS, "blipFill")[0];
+    const blip = fill?.getElementsByTagNameNS(A_NS, "blip")[0];
+    shapes.push({ id, embed: blip?.getAttributeNS(R_NS, "embed") });
+  }
+  return shapes;
+}
+
+async function attachMediaPosters(zip: JSZip, path: string, root: Element, items: MediaElement[]) {
+  const dir = path.slice(0, path.lastIndexOf("/") + 1);
+  const rels = zip.file(dir + "_rels/" + path.slice(dir.length) + ".rels");
+  if (!rels) return;
+  const relations = parseXmlDoc(await rels.async("string"));
+  if (!relations) return;
+
+  const images = new Map<string, string>();
+  for (const rel of Array.from(relations.children)) {
+    if (
+      rel.getAttribute("TargetMode") === "External" ||
+      !rel.getAttribute("Type")?.endsWith("/image")
+    )
+      continue;
+    const id = rel.getAttribute("Id");
+    const target = rel.getAttribute("Target");
+    if (id && target) images.set(id, resolveZipTarget(dir, target));
+  }
+
+  for (const { item, shape } of matchShapes(items, extractMediaShapes(root))) {
+    const target = shape?.embed && images.get(shape.embed);
+    if (!target) continue;
+    const type = inferImageMime(target);
+    const file = zip.file(target);
+    if (!type || !file) continue;
+    const bytes = await file.async("arraybuffer").catch(() => undefined);
+    if (bytes?.byteLength) item.posterBlob = URL.createObjectURL(new Blob([bytes], { type }));
   }
 }
 
-/**
- * 为解析后的 `math` 元素挂载源 PPTX 中的原生 OMML `<p:sp>` 片段，
- * 使前端限制公式内容编辑的同时，导出时可按最新坐标无损还原为 PowerPoint 原生公式。
- */
 export async function attachPreservedNativeOoxml(
   buffer: ArrayBuffer,
   slides: PptxSlideData[],
 ): Promise<void> {
-  if (!slides.some((slide) => hasMathElement(slide.elements))) return;
+  const targets = slides.map(collectNativeElements);
+  if (!targets.some(({ math, media }) => math.length || media.length)) return;
 
   const zip = await JSZip.loadAsync(buffer);
   const slidePaths = await resolveSlidePaths(zip);
 
-  for (let i = 0; i < slides.length; i++) {
-    const slide = slides[i];
-    if (!hasMathElement(slide.elements)) continue;
+  for (const [i, { math, media }] of targets.entries()) {
+    if (!math.length && !media.length) continue;
     const path = slidePaths[i] ?? `ppt/slides/slide${i + 1}.xml`;
     const file = zip.file(path);
     if (!file) continue;
 
     const root = parseXmlDoc(await file.async("string"));
     if (!root) continue;
-    const extracted = extractMathShapes(root);
-    if (!extracted.length) continue;
-
-    const byId = new Map<string, MathShape>();
-    const queue: MathShape[] = [];
-    for (const entry of extracted) {
-      if (entry.id && !byId.has(entry.id)) byId.set(entry.id, entry);
-      queue.push(entry);
+    if (media.length) await attachMediaPosters(zip, path, root, media);
+    if (!math.length) continue;
+    for (const { item, shape } of matchShapes(math, extractMathShapes(root))) {
+      if (!shape) continue;
+      item.rawOoxml = shape.xml;
+      if (!item.text && shape.fallback) item.text = shape.fallback;
     }
-    attachMathXmlToElements(slide.elements, byId, queue);
   }
 }

@@ -1,3 +1,4 @@
+import { inferImageMime } from "../imageMime.js";
 import type { AssetRegistry } from "../normalize.js";
 import { decodeBase64DataUrl, parseImageDimensions } from "./imageSize.js";
 
@@ -5,22 +6,6 @@ export interface LoadedImage {
   data: string;
   width?: number;
   height?: number;
-}
-
-const EXT_MIME: Record<string, string> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  webp: "image/webp",
-  gif: "image/gif",
-  svg: "image/svg+xml",
-  bmp: "image/bmp",
-};
-
-function inferMimeFromUrl(url: string) {
-  const clean = url.split("?")[0]?.split("#")[0] ?? "";
-  const ext = clean.split(".").pop()?.toLowerCase() ?? "";
-  return EXT_MIME[ext];
 }
 
 async function imageData(url: string, assets?: AssetRegistry): Promise<LoadedImage> {
@@ -39,9 +24,7 @@ async function imageData(url: string, assets?: AssetRegistry): Promise<LoadedIma
   const rawMime = blob.type.split(";")[0];
   // OSS 等对象存储偶尔返回 application/octet-stream，按后缀兜底识别图片类型。
   const mime =
-    rawMime && /^image\/[\w.+-]+$/i.test(rawMime)
-      ? rawMime
-      : (inferMimeFromUrl(url) ?? "image/png");
+    rawMime && /^image\/[\w.+-]+$/i.test(rawMime) ? rawMime : (inferImageMime(url) ?? "image/png");
   if (!/^image\/[\w.+-]+$/i.test(mime) || !blob.size) throw new Error("图片格式无效");
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const size = parseImageDimensions(bytes);
@@ -91,8 +74,20 @@ export interface LoadedMedia {
   mime: string;
 }
 
-export const mediaPoster =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAAAAACPAi4CAAAAiUlEQVR4nO3Wyw3AMAgD0IzU/ZejA/CxEYJGKjnjd4gS4DzFcxZYYIG7ASkDwhI+QAoBwBEhwBAAwAICIIEBIBBATFBARJCAL7CAS/CAIyQAm0gBFpEEtJAFFJEHpAp8fAe6cvId2JVjf8GJT/UDPz7SE+N8+1yA+dbZyMQb9wMyfvGStcACvwNeg3qXxQcYUO8AAAAASUVORK5CYII=";
+const playIcon =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIAAgMAAACJFjxpAAAADFBMVEUwMDB1dXW6urr///8S2oYeAAAEhUlEQVR42u3csa2cQBRG4evnwAESSwMrUQCBQwICSthiKMAFUMyWsAEBoQMKsEQDBonAAbZLWGbmjo9k/S/e4JN2H3MY5vJh8N+HAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCHDxcy8a0NGAz9/o38BAAwr8v+AnDShpwKfv9IWooQGfXzDAWhrwpacXoycNuOHL8Q8acKcBHy8YkCELAgH+WRDahAMNKGiAexYEA0oa4J0F4TcmDQ1wzoKIW7OWBvhmQczN6ZMG3GiAaxZEAe40wDML4nZIOhrgmAWRe0QDDShogF8WxAJKGuCWBdEblQ0N8MqC+K3algY4ZUHCZvWTBtxogE8WpADuNMAlC5KemHQ0wCML0p4ZDTSgoAEOWZAIKGlAehakPrhsaEByFiQ/um1pQGoWpD+8ftKAGw1IzAIHwJ0GpGWBxwmKjgYkZYHLGZKBBhQ0ICULfAAlDUjIAqeDTA0NiM8Cr6NcLQ2IzgK3w2xPGnCjAbFZ4Ae404DILHA8UdnRgLgs8DxTOtCAggZEZYEroKQBMVnge7C5oQERWeB8tLulAeFZ4H24/UkDbjQgOAvcAXcaEJoF/hMWHQ0IzIIMMyYDDShoQFgW5ACUNCAoC7IMOjU0ICQL8ox6tTQgIAsyDbs9acCNBlzPglyAOw24nAXZJi47GnA1C/LNnA40oKABF7MgI6CkAdeyIOfgc0MDLmVB1tHvlgZcyYK8w+9PGnCjAReyIDPgTgPeZ0HuNzB0NOBtFmR/B8VAAwoa8C4L8gNKGvAmC/7Bi1AaGkB/BbbAgD9fYcBOfwUVDDjoH+EIA056NZzg68DvHgas9JWwhgEbvRY8YMCvFwyY4eX47GHAAgfJmxDID9jpJKtgwGEwYIQBb0MgN2AyFvA+BDIDVoMBNQzYDAY8YMCVEMgKmI0FnD0MWIwFXAuBjIDdYEAFAw6DASMMuBoC2QCTsYDLIZALsBoMqGHAZjDgAQMCQiAPYDYWcPYwYDEWEBQCOQC7wYAKBhwGA0YYEBgC/oDJWEBoCLgDVoMBNQzYDAY8YEB4CDgDZmMBZw8DFmMBMSHgCtgNBlQw4DAYMMKAuBBwBEzGAiJDwA+wGgyoYcBmMOABA6JDwAswGws4exiwGAtICAEfwG4woIIBh8GAEQYkhYAHYDIWkBYCDoDVYEANAzaDAQ8YkBoCyYDZWMDZw4DFWEB6CCQCdoMBFQw4DAaMMMAjBJIAk7EAlxBIAawGA2oYsBkMeMAApxCIB8zGAs4eBizGAtxCIBawGwyoYMBhMGCEAY4hEAeYjAV4hkAUYDUYUMOAzWDAAwb4hkAEYDYWcPYwYDEW4B0CwYDdYEAFAw6DASMM8A+BQMBkMKCnASaAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAD/LeAvINu3AaL9/k8AAAAASUVORK5CYII=";
+
+export function mediaPoster(poster: LoadedImage | undefined, box: { w: number; h: number }) {
+  if (poster && poster.data !== playIcon) return { data: poster.data };
+
+  // pptxgenjs 用 w/h 推算源图比例，目标框尺寸由 sizing 指定。再次导入占位图时也要保留等比缩放。
+  return {
+    data: playIcon,
+    w: 1,
+    h: 1,
+    sizing: { type: "contain" as const, w: box.w, h: box.h },
+  };
+}
 
 function mediaExtension(kind: LoadedMedia["kind"], type: string, ref: string, bytes: Uint8Array) {
   if (type === "audio/x-wav" || type === "audio/wave") return "wav";

@@ -63,7 +63,7 @@ export class AssetRegistry {
 
   private visit(value: unknown, key: string, onUrl: (url: string) => void) {
     if (
-      (key === "blob" || key === "picBlob") &&
+      (key === "blob" || key === "picBlob" || key === "posterBlob") &&
       typeof value === "string" &&
       value.startsWith("blob:")
     ) {

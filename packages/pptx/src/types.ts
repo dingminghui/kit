@@ -58,6 +58,7 @@ export interface PptxElementMeta {
   name?: string;
   locked?: boolean;
   role?: string;
+  posterBlob?: string;
   /** 不可编辑原生对象（如 OMML 公式）的原始 OOXML 片段，导出时按最新几何坐标无损写回。 */
   rawOoxml?: string;
 }
