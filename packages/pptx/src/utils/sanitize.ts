@@ -65,6 +65,7 @@ export const TEXT_RENDER_SCALE = 2;
 
 export interface SanitizeHtmlOptions {
   adjustLineHeight?: boolean;
+  lineSpaceScale?: number;
   lengthScale?: number;
   forRender?: boolean;
 }
@@ -81,12 +82,22 @@ function formatCssNumber(value: number) {
   return String(Number(value.toFixed(3)));
 }
 
-export function adjustUnitlessLineHeight(value: string) {
-  const trimmed = value.trim();
-  if (!/^\d*\.?\d+$/.test(trimmed)) return value;
-  const parsed = Number.parseFloat(trimmed);
+export function resolveLineHeight(value: string, adjustLineHeight: boolean, lineSpaceScale = 1) {
+  const scale = lineSpaceScale > 0 && lineSpaceScale < 1 ? lineSpaceScale : 1;
+  if (!value && scale < 1) return formatCssNumber(PPTX_SINGLE_LINE_HEIGHT * scale);
+  const match = /^(\d*\.?\d+)([a-z]+|%)?$/i.exec(value.trim());
+  if (!match) return value;
+  const [, raw, unit = ""] = match;
+  // PowerPoint 的百分比单倍行距按字体自然行高计算，与 CSS 的 1em 不同。
+  const factor = adjustLineHeight && !unit ? PPTX_SINGLE_LINE_HEIGHT * scale : scale;
+  if (factor === 1) return value;
+  const parsed = Number.parseFloat(raw);
   if (!Number.isFinite(parsed) || parsed <= 0) return value;
-  return formatCssNumber(parsed * PPTX_SINGLE_LINE_HEIGHT);
+  return `${formatCssNumber(parsed * factor)}${unit}`;
+}
+
+export function adjustUnitlessLineHeight(value: string) {
+  return resolveLineHeight(value, true);
 }
 
 export function normalizeCssLengths(css: string, scale: number) {
@@ -212,9 +223,9 @@ function cleanText(html: string, wrap = true, options?: SanitizeHtmlOptions) {
       if (!style.marginTop) style.marginTop = "0";
       if (!style.marginBottom) style.marginBottom = "0";
     }
-    if (adjustLineHeight && style.lineHeight) {
-      // PowerPoint 的百分比单倍行距按字体自然行高计算，与 CSS 的 1em 不同。
-      style.lineHeight = adjustUnitlessLineHeight(style.lineHeight);
+    const lineSpaceScale = node.tagName === "P" ? options?.lineSpaceScale : undefined;
+    if ((adjustLineHeight && style.lineHeight) || lineSpaceScale !== undefined) {
+      style.lineHeight = resolveLineHeight(style.lineHeight, adjustLineHeight, lineSpaceScale);
     }
     if (!wrap && style.whiteSpace) style.whiteSpace = "pre";
     let css = normalizeCssLengths(style.cssText, lengthScale);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { acquireFontMapStyle } from "../../src/hooks/usePptxFontStyle.js";
 import type { PptxSlideData } from "../../src/types.js";
 import { resolveExportFonts } from "../../src/utils/export/fonts.js";
 import {
@@ -51,6 +52,57 @@ test("buildFontMapCss 生成 local() 与 WebFont url() @font-face 并过滤危�
     ].join("\n"),
   );
   assert.equal(buildFontMapCss(undefined), "");
+});
+
+test("acquireFontMapStyle 在无文档时安全跳过", { skip: typeof document !== "undefined" }, () => {
+  acquireFontMapStyle(buildFontMapCss({ Calibri: "Arial" }))();
+});
+
+test("acquireFontMapStyle 按 CSS 共享节点，最后一次释放后移除并允许重新挂载", (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const styles = new Set<{ textContent: string }>();
+  const mockDocument = {
+    head: { appendChild: (style: HTMLStyleElement) => styles.add(style) },
+    createElement(tag: string) {
+      assert.equal(tag, "style");
+      return {
+        textContent: "",
+        setAttribute(name: string, value: string) {
+          assert.equal(name, "data-pptx-font-map");
+          assert.equal(value, "");
+        },
+        remove() {
+          styles.delete(this);
+        },
+      };
+    },
+  };
+  Object.defineProperty(globalThis, "document", { value: mockDocument, configurable: true });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "document", previous);
+    else Reflect.deleteProperty(globalThis, "document");
+  });
+
+  const css = buildFontMapCss({ Calibri: "Arial" });
+  const other = buildFontMapCss({ SimSun: "Songti SC" });
+  const contents = () => Array.from(styles, (style) => style.textContent);
+  const releaseEmpty = acquireFontMapStyle("");
+  assert.equal(styles.size, 0);
+  releaseEmpty();
+  const releaseFirst = acquireFontMapStyle(css);
+  const releaseSecond = acquireFontMapStyle(css);
+  const releaseOther = acquireFontMapStyle(other);
+  assert.deepEqual(contents(), [css, other]);
+  releaseFirst();
+  releaseFirst();
+  assert.deepEqual(contents(), [css, other]);
+  releaseSecond();
+  assert.deepEqual(contents(), [other]);
+  const releaseAgain = acquireFontMapStyle(css);
+  assert.deepEqual(contents(), [other, css]);
+  releaseOther();
+  releaseAgain();
+  assert.equal(styles.size, 0);
 });
 
 test("detectMissingFonts 在无 DOM 环境安全跳过，无替身时如实报告缺失并支持 WebFont 判定", () => {

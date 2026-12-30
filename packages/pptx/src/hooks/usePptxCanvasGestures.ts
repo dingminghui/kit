@@ -54,13 +54,13 @@ export function usePptxCanvasGestures(
     const rect = overlay.current!.getBoundingClientRect();
     return toLogicalDelta({ x: event.clientX - rect.left, y: event.clientY - rect.top }, scale);
   }
-  function hit(event: MouseEvent) {
+  function hit(event: MouseEvent, deep = event.altKey) {
     return resolveHit(
       elements,
       groupScope(elements, activeGroupPath),
       position(event),
       scale,
-      event.altKey,
+      deep,
     );
   }
   function focus() {
@@ -70,10 +70,9 @@ export function usePptxCanvasGestures(
     if (event.button !== 0 || !overlay.current) return;
     if (event.target instanceof Element && event.target.closest(".moveable-control-box")) return;
     focus();
-    const { scope, item } = hit(event);
-    const multi =
-      scope.parent?.uid === editor.activeGroup?.uid &&
-      (event.shiftKey || event.ctrlKey || event.metaKey);
+    const deep = event.altKey || ((event.metaKey || event.ctrlKey) && !event.shiftKey);
+    const { scope, item } = hit(event, deep);
+    const multi = event.shiftKey && scope.parent?.uid === editor.activeGroup?.uid;
     if (!item) {
       if (!multi) selectElements([], scope.path);
     } else if (multi) {
@@ -81,31 +80,32 @@ export function usePptxCanvasGestures(
         ? selectedIds.filter((id) => id !== item.uid)
         : [...selectedIds, item.uid];
       selectElements(ids, scope.path);
-    } else if (event.altKey || !selectedIds.includes(item.uid))
-      selectElements([item.uid], scope.path);
+    } else if (deep || !selectedIds.includes(item.uid)) selectElements([item.uid], scope.path);
   }
   function doubleClick(event: MouseEvent<HTMLDivElement>) {
+    const direct = event.altKey || event.metaKey || event.ctrlKey;
     const target = doubleClickTarget(
       elements,
       groupScope(elements, activeGroupPath),
       position(event),
       scale,
+      direct,
     );
     if (!target) return;
-    if (target.editId) {
-      if (capabilities.inlineText) editor.startTextEdit(target.editId);
-      else selectElements(target.ids, target.path);
-    } else if (target.tableCell) {
-      if (capabilities.inlineText) {
-        editor.startTableCellEdit(target.tableCell.uid, target.tableCell.row, target.tableCell.col);
-      } else {
-        selectElements(target.ids, target.path);
-      }
+    const pathChanged =
+      target.path.length !== activeGroupPath.length ||
+      target.path.some((uid, index) => uid !== activeGroupPath[index]);
+    const canEdit = target.cropId
+      ? capabilities.crop
+      : capabilities.inlineText && Boolean(target.editId || target.tableCell);
+    if (pathChanged || !canEdit) selectElements(target.ids, target.path);
+    if (!canEdit) return;
+    if (target.editId) editor.startTextEdit(target.editId);
+    else if (target.tableCell) {
+      const { uid, row, col } = target.tableCell;
+      editor.startTableCellEdit(uid, row, col);
     } else if (target.cropId) {
-      if (capabilities.crop) editor.startImageCrop(target.cropId);
-      else selectElements(target.ids, target.path);
-    } else {
-      selectElements(target.ids, target.path);
+      editor.startImageCrop(target.cropId);
     }
   }
   function contextMenu(event: MouseEvent<HTMLDivElement>) {

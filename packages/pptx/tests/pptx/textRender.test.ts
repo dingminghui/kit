@@ -7,7 +7,10 @@ import { createRoot } from "react-dom/client";
 import { PptxElementRenderer } from "../../src/components/slide/PptxElementRenderer.js";
 import { imageClipPath } from "../../src/components/slide/PptxImageElement.js";
 import { isValidSvgPath } from "../../src/components/slide/PptxShapeElement.js";
-import { PptxTextElement } from "../../src/components/slide/PptxTextElement.js";
+import {
+  PptxTextElement,
+  resolveLineSpaceScale,
+} from "../../src/components/slide/PptxTextElement.js";
 import {
   formattedContent,
   restoreEditorLineHeight,
@@ -19,6 +22,7 @@ import {
   isSafeCssGradient,
   normalizeCssLengths,
   PPTX_SINGLE_LINE_HEIGHT,
+  resolveLineHeight,
   sanitizeHtml,
   TEXT_RENDER_SCALE,
 } from "../../src/utils/sanitize.js";
@@ -60,6 +64,25 @@ test("adjustUnitlessLineHeight 与 normalizeCssLengths 正确换算行距与高�
     ),
     "font-size: 18px; margin-top: 6px; text-indent: -8px; line-height: 1.2; font-weight: 700; text-shadow: 2px 4px 6px #000;",
   );
+});
+
+test("仅文本自适应模式下有效的 lineSpaceReduction 会缩减行距", () => {
+  assert.equal(resolveLineSpaceScale(), undefined);
+  assert.equal(resolveLineSpaceScale({ type: "shape", lineSpaceReduction: 20 }), undefined);
+  for (const lineSpaceReduction of [undefined, -1, 0, 100, 101, NaN, Infinity]) {
+    assert.equal(resolveLineSpaceScale({ type: "text", lineSpaceReduction }), undefined);
+  }
+  const scale = resolveLineSpaceScale({ type: "text", fontScale: 75, lineSpaceReduction: 12.5 });
+  assert.equal(scale, 0.875);
+  assert.equal(resolveLineHeight("1.5", true, scale), "1.575");
+  assert.equal(resolveLineHeight("", true, scale), "1.05");
+  assert.equal(resolveLineHeight("24pt", true, scale), "21pt");
+  assert.equal(resolveLineHeight("16px", true, scale), "14px");
+  assert.equal(resolveLineHeight("120%", true, scale), "105%");
+  assert.equal(resolveLineHeight("normal", true, scale), "normal");
+  assert.equal(resolveLineHeight("1.5", false, scale), "1.313");
+  assert.equal(resolveLineHeight("", true), "");
+  assert.equal(resolveLineHeight("24pt", true, 0), "24pt");
 });
 
 test("isSafeCssGradient 与 isValidSvgPath 过滤不安全渐变与无效路径", () => {
@@ -255,6 +278,20 @@ test(
     assert.equal(scaledLayer.style.paddingTop, "4px");
     assert.match(textNode.innerHTML, /font-size:\s*18px/);
     assert.match(textNode.innerHTML, /line-height:\s*1\.2/);
+
+    const autoFit = { type: "text", fontScale: 80, lineSpaceReduction: 25 } as const;
+    const content = [
+      '<p style="line-height: 1.5"><span style="font-size: 9pt; line-height: 1">正文</span></p>',
+      '<p style="line-height: 24pt">固定行高</p>',
+    ].join("");
+    await act(async () =>
+      root.render(createElement(PptxTextElement, { element: { ...element, autoFit, content } })),
+    );
+    const paragraphs = textNode.querySelectorAll("p");
+    assert.equal(paragraphs[0].style.lineHeight, "1.35");
+    assert.equal(paragraphs[0].style.fontSize, "18px");
+    assert.equal(paragraphs[0].querySelector("span")?.style.lineHeight, "1.2");
+    assert.equal(paragraphs[1].style.lineHeight, "36px");
   },
 );
 

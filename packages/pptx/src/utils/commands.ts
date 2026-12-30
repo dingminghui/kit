@@ -9,7 +9,7 @@ import { updateChartElement } from "./chartEdit.js";
 import { unionBounds } from "./geometry.js";
 import { canEnter, expandGroup, isGroup } from "./group.js";
 import { normalizeElements, normalizeSlide } from "./normalize.js";
-import { extractSlideText } from "./sanitize.js";
+import { extractPlainText, extractSlideText } from "./sanitize.js";
 import { clamp } from "./source.js";
 import {
   deleteTableCol,
@@ -39,6 +39,18 @@ function reorder(items: EditableElement[], ids: Set<string>, action: LayerAction
   return result;
 }
 
+function protectedStripDimension(child: EditableElement, sx: number, sy: number) {
+  if (child.type !== "shape") return;
+  const scaleX = Math.abs(sx - 1) >= 1e-6;
+  const scaleY = Math.abs(sy - 1) >= 1e-6;
+  if (scaleX === scaleY) return;
+  const thickness = scaleX ? child.width : child.height;
+  const length = scaleX ? child.height : child.width;
+  if (thickness <= 0 || thickness > 6 || length / thickness < 8) return;
+  if (extractPlainText(child.content)) return;
+  return scaleX ? "width" : "height";
+}
+
 function patch(item: EditableElement, changes: Partial<EditableElement>): EditableElement {
   if (Object.entries(changes).every(([key, value]) => Reflect.get(item, key) === value))
     return item;
@@ -53,14 +65,15 @@ function patch(item: EditableElement, changes: Partial<EditableElement>): Editab
   if (next.type === "group" || next.type === "diagram") {
     return {
       ...next,
-      elements: next.elements.map((child) =>
-        patch(child, {
+      elements: next.elements.map((child) => {
+        const keep = protectedStripDimension(child, sx, sy);
+        return patch(child, {
           left: child.left * sx,
           top: child.top * sy,
-          width: child.width * sx,
-          height: child.height * sy,
-        }),
-      ),
+          width: keep === "width" ? child.width : child.width * sx,
+          height: keep === "height" ? child.height : child.height * sy,
+        });
+      }),
     } as EditableElement;
   }
   return next;

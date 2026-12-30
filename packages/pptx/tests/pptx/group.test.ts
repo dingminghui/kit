@@ -18,9 +18,10 @@ import {
   worldToLocal,
 } from "../../src/utils/group.js";
 import { createEditorState, reduceEditor } from "../../src/utils/history.js";
-import { blankSlide, createShape, createTextBox } from "../../src/utils/insert.js";
+import { blankSlide, createImage, createShape, createTextBox } from "../../src/utils/insert.js";
 import { normalizeElements } from "../../src/utils/normalize.js";
 import { parsePptx, releasePptxResources } from "../../src/utils/parse.js";
+import { createTable } from "../../src/utils/table.js";
 
 const size = { width: 800, height: 600 };
 const point = { x: 360, y: 290 };
@@ -117,6 +118,97 @@ test("逐层双击进入组合和内联编辑，Alt 直达叶子，外部点击�
   sameBox(scope.items[0], { left: 320, top: 270, width: 80, height: 40, rotate: 15 });
   assert.equal(scope.items[0].isFlipH, true);
   assert.equal(scope.items[0].isFlipV, true);
+});
+
+test("穿透双击直接编辑旋转翻转的多层组合内文字", () => {
+  const { slide, path, uid } = fixture();
+  const { elements } = slide();
+  const target = doubleClickTarget(elements, groupScope(elements, []), point, 1, true);
+  assert.deepEqual(target, { path, ids: [uid], editId: uid });
+});
+
+function group(elements: PptxElement[]): PptxElement {
+  return {
+    type: "group",
+    id: "group",
+    order: 0,
+    left: 50,
+    top: 30,
+    ...size,
+    rotate: 0,
+    isFlipH: false,
+    isFlipV: false,
+    elements,
+  };
+}
+
+test("穿透双击返回组合内形状、表格单元格和图片的编辑目标", () => {
+  const elements = normalizeElements(
+    [
+      group([
+        { ...createShape(size, "rect", "#123456"), left: 0, top: 0 },
+        createTable(size, 2, 2),
+        { ...createImage(size, { url: "图", width: 80, height: 60 }), left: 0, top: 400 },
+      ]),
+    ],
+    "direct",
+  );
+  const path = [elements[0].uid];
+  const [shape, table, image] = groupScope(elements, path).items;
+  const hit = (x: number, y: number) =>
+    doubleClickTarget(elements, groupScope(elements, []), { x, y }, 1, true);
+  assert.deepEqual(hit(100, 80), { path, ids: [shape.uid], editId: shape.uid });
+  assert.deepEqual(hit(500, 340), {
+    path,
+    ids: [table.uid],
+    editId: null,
+    tableCell: { uid: table.uid, row: 1, col: 1 },
+  });
+  assert.deepEqual(hit(90, 460), { path, ids: [image.uid], editId: null, cropId: image.uid });
+});
+
+test("组合单轴缩放仅保护无文字细条的厚度，双轴缩放仍按比例调整", () => {
+  const strip = {
+    ...createShape(size, "rect", "#123456"),
+    left: 20,
+    top: 30,
+    width: 48,
+    height: 6,
+  };
+  function resize(sx: number, sy: number) {
+    const { slide, slideId, commit } = fixture();
+    const element = group([
+      strip,
+      { ...strip, width: 4, height: 60 },
+      { ...strip, height: 24 },
+      { ...strip, content: "<p>标题</p>" },
+      { ...strip, width: 47 },
+      { ...strip, width: 80, height: 7 },
+    ]);
+    commit({ type: "INSERT_ELEMENTS", slideId, elements: [element] });
+    const uid = slide().elements.at(-1)!.uid;
+    commit({
+      type: "UPDATE_ELEMENTS_GEOMETRY",
+      slideId,
+      updates: [{ uid, width: size.width * sx, height: size.height * sy }],
+    });
+    return groupScope(slide().elements, [uid]).children;
+  }
+  const [horizontal, vertical, rect, label, short, thick] = resize(1, 2);
+  assert.equal(horizontal.top, 60);
+  assert.equal(horizontal.height, 6);
+  assert.equal(vertical.height, 120);
+  assert.equal(rect.height, 48);
+  assert.equal(label.height, 12);
+  assert.equal(short.height, 12);
+  assert.equal(thick.height, 14);
+  const [wide, line] = resize(2, 1);
+  assert.equal(wide.width, 96);
+  assert.equal(line.left, 40);
+  assert.equal(line.width, 4);
+  const [scaledStrip, scaledLine] = resize(2, 3);
+  assert.equal(scaledStrip.height, 18);
+  assert.equal(scaledLine.width, 8);
 });
 
 test("任意旋转和翻转的坐标正反换算", () => {

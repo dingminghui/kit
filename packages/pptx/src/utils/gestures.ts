@@ -104,9 +104,9 @@ export function resolveHit(
   scope: GroupScope,
   point: Point,
   scale: number,
-  alt: boolean,
+  deep: boolean,
 ): Hit {
-  if (alt) {
+  if (deep) {
     const hit = deepHit(elements, groupScope(elements, []), point, scale);
     if (hit) return hit;
   }
@@ -126,21 +126,26 @@ export function doubleClickTarget(
   scope: GroupScope,
   point: Point,
   scale: number,
+  direct = false,
 ) {
-  const item = hitTest(scope.items, point, scale);
+  const hit = direct
+    ? deepHit(elements, groupScope(elements, []), point, scale)
+    : { scope, item: hitTest(scope.items, point, scale) };
+  const item = hit?.item;
   if (!item) return;
+  const { path } = hit.scope;
   if (canEnter(item)) {
-    const path = [...scope.path, item.uid];
-    const child = hitTest(groupScope(elements, path).items, point, scale);
-    return { path, ids: child ? [child.uid] : [], editId: null };
+    const childPath = [...path, item.uid];
+    const child = hitTest(groupScope(elements, childPath).items, point, scale);
+    return { path: childPath, ids: child ? [child.uid] : [], editId: null };
   }
   if (item.type === "text" || item.type === "shape")
-    return { path: scope.path, ids: [item.uid], editId: item.uid };
+    return { path, ids: [item.uid], editId: item.uid };
   if (item.type === "table") {
     const cell = hitTableCell(item, point);
     if (cell) {
       return {
-        path: scope.path,
+        path,
         ids: [item.uid],
         editId: null,
         tableCell: { uid: item.uid, row: cell.row, col: cell.col },
@@ -148,7 +153,7 @@ export function doubleClickTarget(
     }
   }
   if (item.type === "image") {
-    return { path: scope.path, ids: [item.uid], editId: null, cropId: item.uid };
+    return { path, ids: [item.uid], editId: null, cropId: item.uid };
   }
 }
 

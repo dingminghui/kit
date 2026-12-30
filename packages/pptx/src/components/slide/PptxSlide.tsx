@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { useMemo } from "react";
+import { usePptxFontStyle } from "../../hooks/usePptxFontStyle.js";
 import type { PptxFontMap, PptxSize, PptxSlideData } from "../../types.js";
 import { fillStyle } from "../../utils/fill.js";
 import { buildFontMapCss, resolveFontFamily } from "../../utils/fonts.js";
@@ -42,6 +43,7 @@ export function PptxSlide({
   style,
 }: PptxSlideProps) {
   const fontCss = useMemo(() => buildFontMapCss(fontMap), [fontMap]);
+  usePptxFontStyle(fontCss);
   const fontFamily = useMemo(
     () => resolveFontFamily(slideTypography.fontFamily, fontMap),
     [fontMap],
@@ -62,7 +64,6 @@ export function PptxSlide({
       data-pptx-slide-id={slide.slideId}
       inert={!interactive}
     >
-      {fontCss && <style data-pptx-font-map="">{fontCss}</style>}
       <div
         style={{
           position: "absolute",

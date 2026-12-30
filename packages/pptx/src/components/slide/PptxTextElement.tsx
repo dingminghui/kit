@@ -34,6 +34,14 @@ function scaleInset(value: number | undefined, renderScale: number) {
   return value * renderScale;
 }
 
+export function resolveLineSpaceScale(autoFit?: Text["autoFit"] & { lineSpaceReduction?: number }) {
+  if (autoFit?.type !== "text") return;
+  const reduction = autoFit.lineSpaceReduction;
+  if (typeof reduction === "number" && reduction > 0 && reduction < 100) {
+    return 1 - reduction / 100;
+  }
+}
+
 export function TextLayout({ element, children }: { element: Text | Shape; children: ReactNode }) {
   const { autoFit, textInset } = element;
   const direction = resolveDirection(element);
@@ -46,6 +54,7 @@ export function TextLayout({ element, children }: { element: Text | Shape; child
   const html = isReadOnly
     ? sanitizeHtml(element.content, element.wrap, {
         adjustLineHeight: true,
+        lineSpaceScale: resolveLineSpaceScale(autoFit),
         lengthScale: renderScale,
         forRender: true,
       })
