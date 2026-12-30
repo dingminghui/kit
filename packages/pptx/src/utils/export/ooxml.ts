@@ -1,23 +1,79 @@
+import type { Element } from "@xmldom/xmldom";
+import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import JSZip from "jszip";
 import type { GradientFill } from "pptxtojson";
+import type { EditableElement } from "../../types.js";
 import { normalizeColor } from "../htmlToRuns.js";
+import type { LoadedMedia } from "./media.js";
 
-export type GradientPatch = {
-  slideNumber: number;
-  gradXml: string;
-} & ({ target: "background" } | { target: "shape"; markerName: string; restoreName: string });
+export const P = "http://schemas.openxmlformats.org/presentationml/2006/main";
+export const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const A = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const P14 = "http://schemas.microsoft.com/office/powerpoint/2010/main";
 
-type ShapePatch = Extract<GradientPatch, { target: "shape" }>;
+export type ObjectPatch = {
+  target: "object";
+  markerName: string;
+  restoreName: string;
+  gradient?: Gradient;
+  mask?: string;
+  media?: LoadedMedia;
+};
+export type SlidePatch = { slideNumber: number } & (
+  | { target: "background"; gradient: Gradient }
+  | ObjectPatch
+  | {
+      target: "group";
+      markerName: string;
+      group: Extract<EditableElement, { type: "group" }>;
+      children: string[];
+    }
+);
 
-function escapeXmlAttr(value: string) {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+export function parseXml(xml: string) {
+  const doc = new DOMParser({
+    onError(level, message) {
+      if (level !== "warning") throw new Error(message);
+    },
+  }).parseFromString(xml, "application/xml");
+  if (!doc.documentElement || doc.doctype) throw new Error("演示文稿 XML 无效");
+  return doc.documentElement;
 }
 
-export function buildGradientXml(fill: GradientFill): string | null {
+export async function readXml(zip: JSZip, path: string) {
+  const file = zip.file(path);
+  if (!file) throw new Error("演示文稿缺少部件 " + path);
+  return parseXml(await file.async("string"));
+}
+
+export function serialize(root: Element) {
+  return new XMLSerializer().serializeToString(root.ownerDocument!);
+}
+
+export function append(parent: Element, name: string, attrs: Record<string, string | number> = {}) {
+  let ns = parent.namespaceURI;
+  if (name.startsWith("a:")) ns = A;
+  if (name.startsWith("p:")) ns = P;
+  if (name.startsWith("p14:")) ns = P14;
+  const el = parent.ownerDocument!.createElementNS(ns, name);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key.startsWith("r:")) el.setAttributeNS(R, key, String(value));
+    else el.setAttribute(key, String(value));
+  }
+  parent.appendChild(el);
+  return el;
+}
+
+export function nextRelId(rels: Element) {
+  const ids = new Set(Array.from(rels.children, (child) => child.getAttribute("Id")));
+  let n = 1;
+  while (ids.has("rId" + n)) n++;
+  return "rId" + n;
+}
+
+type Gradient = (props: Element) => Element;
+
+export function buildGradient(fill: GradientFill): Gradient | null {
   const rawStops = fill.value.colors
     .map((stop, index) => {
       const parsedPos = Number.parseFloat(stop.pos);
@@ -35,116 +91,186 @@ export function buildGradientXml(fill: GradientFill): string | null {
 
   if (!rawStops.length) return null;
 
-  const gsXml = rawStops
-    .map(({ pos, color }) => {
-      const alphaVal = Math.round((100 - color.transparency) * 1000);
-      const alphaTag = alphaVal < 100000 ? `<a:alpha val="${alphaVal}"/>` : "";
-      return `<a:gs pos="${pos}"><a:srgbClr val="${color.color}">${alphaTag}</a:srgbClr></a:gs>`;
-    })
-    .join("");
-
-  if (fill.value.path && fill.value.path !== "line") {
-    const pathType = fill.value.path === "rect" ? "rect" : "circle";
-    return `<a:gradFill flip="none" rotWithShape="1"><a:gsLst>${gsXml}</a:gsLst><a:path path="${pathType}"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path></a:gradFill>`;
-  }
-
-  const rot = Number.isFinite(fill.value.rot) ? fill.value.rot : 0;
-  const ang = Math.round((((rot % 360) + 360) % 360) * 60000);
-  return `<a:gradFill flip="none" rotWithShape="1"><a:gsLst>${gsXml}</a:gsLst><a:lin ang="${ang}" scaled="0"/></a:gradFill>`;
-}
-
-function insertAfterFirstTag(head: string, tags: string[], xml: string): string {
-  for (const tag of tags) {
-    const index = head.indexOf(tag);
-    if (index < 0) continue;
-    const pos = index + tag.length;
-    return head.slice(0, pos) + xml + head.slice(pos);
-  }
-  return head;
-}
-
-function replaceFillInBlock(block: string, gradXml: string): string {
-  // 边框也可能包含 solidFill，只替换边框之前的形状填充。
-  const line = block.search(/<a:ln\b/);
-  const head = line < 0 ? block : block.slice(0, line);
-  const tail = block.slice(head.length);
-  const fill = /<a:solidFill\b[\s\S]*?<\/a:solidFill>|<a:noFill\s*\/>/;
-  if (fill.test(head)) return head.replace(fill, gradXml) + tail;
-  return insertAfterFirstTag(head, ["</a:prstGeom>", "</a:custGeom>"], gradXml) + tail;
-}
-
-function patchShapeGradient(shape: string, patches: Map<string, ShapePatch>): string {
-  const name = /(<p:cNvPr\b[^>]*?\sname=")([^"]*)"/.exec(shape);
-  if (!name) return shape;
-  const [attribute, prefix, marker] = name;
-  const patch = patches.get(marker);
-  if (!patch) return shape;
-
-  const restored = shape.replace(attribute, () => `${prefix}${escapeXmlAttr(patch.restoreName)}"`);
-  return restored.replace(/<p:spPr\b[^>]*>[\s\S]*?<\/p:spPr>/, (block) =>
-    replaceFillInBlock(block, patch.gradXml),
-  );
-}
-
-function patchBackgroundGradient(xml: string, gradXml: string): string {
-  const bgStart = xml.indexOf("<p:bg>");
-  const bgEnd = xml.indexOf("</p:bg>");
-  if (bgStart >= 0 && bgEnd > bgStart) {
-    const bgBlock = xml.slice(bgStart, bgEnd + "</p:bg>".length);
-    const updated = replaceFillInBlock(bgBlock, gradXml);
-    return xml.slice(0, bgStart) + updated + xml.slice(bgEnd + "</p:bg>".length);
-  }
-  const spTreeStart = xml.indexOf("<p:spTree>");
-  if (spTreeStart < 0) return xml;
-  const bgXml = `<p:bg><p:bgPr>${gradXml}<a:effectLst/></p:bgPr></p:bg>`;
-  return xml.slice(0, spTreeStart) + bgXml + xml.slice(spTreeStart);
-}
-
-function patchSlide(xml: string, patches: GradientPatch[]) {
-  const shapes = new Map<string, ShapePatch>();
-  for (const patch of patches) {
-    if (patch.target === "background") {
-      xml = patchBackgroundGradient(xml, patch.gradXml);
-    } else {
-      shapes.set(escapeXmlAttr(patch.markerName), patch);
+  return (props) => {
+    const gradient = append(props, "a:gradFill", { flip: "none", rotWithShape: 1 });
+    const stops = append(gradient, "a:gsLst");
+    for (const { pos, color } of rawStops) {
+      const stop = append(stops, "a:gs", { pos });
+      const rgb = append(stop, "a:srgbClr", { val: color.color });
+      const alpha = Math.round((100 - color.transparency) * 1000);
+      if (alpha < 100000) append(rgb, "a:alpha", { val: alpha });
     }
-  }
-  if (shapes.size) {
-    xml = xml.replace(/<p:sp\b[^>]*>[\s\S]*?<\/p:sp>/g, (shape) =>
-      patchShapeGradient(shape, shapes),
+    if (fill.value.path && fill.value.path !== "line") {
+      const path = append(gradient, "a:path", {
+        path: fill.value.path === "rect" ? "rect" : "circle",
+      });
+      append(path, "a:fillToRect", { l: 50000, t: 50000, r: 50000, b: 50000 });
+    } else {
+      const rot = Number.isFinite(fill.value.rot) ? fill.value.rot : 0;
+      const ang = Math.round((((rot % 360) + 360) % 360) * 60000);
+      append(gradient, "a:lin", { ang, scaled: 0 });
+    }
+    return gradient;
+  };
+}
+
+function child(parent: Element, name: string) {
+  return Array.from(parent.children).find((node) => node.tagName === name);
+}
+
+function replaceGradient(props: Element, build: Gradient) {
+  const fill = child(props, "a:solidFill") ?? child(props, "a:noFill");
+  const next =
+    fill ??
+    Array.from(props.children).find(
+      (el) => !["a:xfrm", "a:prstGeom", "a:custGeom"].includes(el.tagName),
     );
+  const gradient = build(props);
+  if (next) props.insertBefore(gradient, next);
+  if (fill) props.removeChild(fill);
+}
+
+function patchBackground(tree: Element, gradient: Gradient) {
+  const content = tree.parentNode as Element;
+  let bg = child(content, "p:bg");
+  if (!bg) {
+    bg = append(content, "p:bg");
+    content.insertBefore(bg, tree);
   }
-  // 空线条会让 PowerPoint 套用默认边框色。
-  return xml.replaceAll("<a:ln></a:ln>", "<a:ln><a:noFill/></a:ln>");
+  const props = child(bg, "p:bgPr") ?? append(bg, "p:bgPr");
+  replaceGradient(props, gradient);
+}
+
+function wrapGroup(
+  tree: Element,
+  patch: Extract<SlidePatch, { target: "group" }>,
+  nodes: Map<string, Element[]>,
+  id: number,
+) {
+  const members = patch.children.flatMap((key) => nodes.get(key) ?? []);
+  if (!members.length) return;
+  const { group } = patch;
+  const wrapper = append(tree, "p:grpSp");
+  tree.insertBefore(wrapper, members[0]);
+  const nv = append(wrapper, "p:nvGrpSpPr");
+  append(nv, "p:cNvPr", { id, name: group.name || "组合" });
+  append(nv, "p:cNvGrpSpPr");
+  append(nv, "p:nvPr");
+  const transform = append(append(wrapper, "p:grpSpPr"), "a:xfrm", {
+    rot: Math.round((group.rotate || 0) * 60000),
+    flipH: Number(!!group.isFlipH),
+    flipV: Number(!!group.isFlipV),
+  });
+  // 子元素已是组合内的局部坐标，两个坐标系仅平移，避免重复缩放。
+  const emu = (points: number) => Math.round(points * 12700);
+  const extent = { cx: emu(group.width), cy: emu(group.height) };
+  append(transform, "a:off", { x: emu(group.left), y: emu(group.top) });
+  append(transform, "a:ext", extent);
+  append(transform, "a:chOff", { x: 0, y: 0 });
+  append(transform, "a:chExt", extent);
+  for (const member of members) wrapper.appendChild(member);
+  nodes.set(patch.markerName, [wrapper]);
+}
+
+function embedMedia(
+  zip: JSZip,
+  rels: Element,
+  types: Element,
+  pic: Element,
+  media: LoadedMedia,
+  index: number,
+) {
+  const { kind, bytes, ext, mime } = media;
+  const filename = `media_kit_${index}.${ext}`;
+  zip.file("ppt/media/" + filename, bytes);
+  const existing = Array.from(types.children).find(
+    (el) => el.getAttribute("Extension")?.toLowerCase() === ext,
+  );
+  if (!existing) append(types, "Default", { Extension: ext, ContentType: mime });
+  else if (existing.getAttribute("ContentType") !== mime)
+    append(types, "Override", { PartName: "/ppt/media/" + filename, ContentType: mime });
+  function link(Type: string) {
+    const Id = nextRelId(rels);
+    append(rels, "Relationship", { Id, Type, Target: "../media/" + filename });
+    return Id;
+  }
+  const nv = child(pic, "p:nvPicPr")!;
+  append(child(nv, "p:cNvPr")!, "a:hlinkClick", { "r:id": "", action: "ppaction://media" });
+  const props = child(nv, "p:nvPr")!;
+  append(props, `a:${kind}File`, { "r:link": link(R + "/" + kind) });
+  const extension = append(append(props, "p:extLst"), "p:ext", {
+    uri: "{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}",
+  });
+  append(extension, "p14:media", {
+    "r:embed": link("http://schemas.microsoft.com/office/2007/relationships/media"),
+  });
 }
 
 export async function applyOoxmlPatches(
   buffer: ArrayBuffer,
-  patches: GradientPatch[],
-  slideCount = 0,
-): Promise<ArrayBuffer> {
+  patches: SlidePatch[],
+  slideCount: number,
+) {
   const zip = await JSZip.loadAsync(buffer);
-  const bySlide = new Map<number, GradientPatch[]>();
+  const bySlide = new Map<number, SlidePatch[]>();
   for (const patch of patches) {
     const list = bySlide.get(patch.slideNumber) ?? [];
     list.push(patch);
     bySlide.set(patch.slideNumber, list);
   }
-
-  let modified = false;
-  const totalSlides = Math.max(slideCount, ...bySlide.keys(), 0);
-  for (let slideNumber = 1; slideNumber <= totalSlides; slideNumber++) {
-    const path = `ppt/slides/slide${slideNumber}.xml`;
-    const file = zip.file(path);
-    if (!file) continue;
-    const original = await file.async("string");
-    const xml = patchSlide(original, bySlide.get(slideNumber) ?? []);
-    if (xml !== original) {
-      zip.file(path, xml);
-      modified = true;
+  let types: Element | undefined;
+  let mediaIndex = 0;
+  for (let n = 1; n <= slideCount; n++) {
+    const path = `ppt/slides/slide${n}.xml`;
+    const relPath = `ppt/slides/_rels/slide${n}.xml.rels`;
+    const root = await readXml(zip, path);
+    const tree = root.getElementsByTagNameNS(P, "spTree")[0];
+    const nodes = new Map<string, Element[]>();
+    let rels: Element | undefined;
+    let id = 1;
+    for (const node of Array.from(tree.children)) {
+      const nv = node.getElementsByTagNameNS(P, "cNvPr")[0];
+      if (!nv || node.tagName === "p:nvGrpSpPr") continue;
+      // pptxgenjs 的表格编号可能与形状重叠，统一分配页内编号。
+      nv.setAttribute("id", String(++id));
+      const key = nv.getAttribute("name") ?? "";
+      const list = nodes.get(key) ?? [];
+      list.push(node);
+      nodes.set(key, list);
     }
+    for (const patch of bySlide.get(n) ?? []) {
+      if (patch.target === "background") {
+        patchBackground(tree, patch.gradient);
+        continue;
+      }
+      if (patch.target === "group") {
+        wrapGroup(tree, patch, nodes, ++id);
+        continue;
+      }
+      for (const node of nodes.get(patch.markerName) ?? []) {
+        node.getElementsByTagNameNS(P, "cNvPr")[0].setAttribute("name", patch.restoreName);
+        const props = child(node, "p:spPr");
+        if (props && patch.gradient) replaceGradient(props, patch.gradient);
+        if (props && patch.mask) {
+          const geom = child(props, "a:prstGeom") ?? append(props, "a:prstGeom");
+          geom.setAttribute("prst", patch.mask);
+          while (geom.firstChild) geom.removeChild(geom.firstChild);
+          append(geom, "a:avLst");
+        }
+        if (patch.media) {
+          types ??= await readXml(zip, "[Content_Types].xml");
+          rels ??= await readXml(zip, relPath);
+          embedMedia(zip, rels, types, node, patch.media, ++mediaIndex);
+        }
+      }
+    }
+    // 空线条会让 PowerPoint 套用默认边框色。
+    for (const line of Array.from(root.getElementsByTagNameNS(A, "ln"))) {
+      if (!line.children.length) append(line, "a:noFill");
+    }
+    zip.file(path, serialize(root));
+    if (rels) zip.file(relPath, serialize(rels));
   }
-
-  if (!modified) return buffer;
+  if (types) zip.file("[Content_Types].xml", serialize(types));
   return zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
 }

@@ -8,6 +8,6 @@ export default defineConfig({
   external: [
     "react",
     "react-dom",
-    /^(jszip|pptxtojson|pptxgenjs|@tiptap\/[^/]+|dompurify|zustand|zundo|immer|react-moveable|react-selecto)(\/|$)/,
+    /^(jszip|pptxtojson|pptxgenjs|echarts|@xmldom\/xmldom|@tiptap\/[^/]+|dompurify|zustand|zundo|immer|react-moveable|react-selecto)(\/|$)/,
   ],
 });

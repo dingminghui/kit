@@ -110,10 +110,13 @@ export function usePptxCanvasGestures(
   }
   function contextMenu(event: MouseEvent<HTMLDivElement>) {
     const { item } = hit(event);
-    if (item && props.onElementContextMenu) {
+    if (!item) return;
+    if (props.onElementContextMenu) {
       event.preventDefault();
       event.stopPropagation();
       props.onElementContextMenu(item, event);
+    } else if (!editor.selectedIds.includes(item.uid)) {
+      selectElements([item.uid]);
     }
   }
   function exitText() {

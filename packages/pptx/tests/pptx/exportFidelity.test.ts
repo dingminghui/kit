@@ -16,7 +16,7 @@ import { extractRoundRectRadiusIn, svgPathToShapePoints } from "../../src/utils/
 import { exportPptx } from "../../src/utils/exportPptx.js";
 import { htmlToRuns } from "../../src/utils/htmlToRuns.js";
 import { blankSlide, createShape, createTextBox } from "../../src/utils/insert.js";
-import { normalizePresentation } from "../../src/utils/normalize.js";
+import { AssetRegistry, normalizePresentation } from "../../src/utils/normalize.js";
 import { parsePptx, releasePptxResources } from "../../src/utils/parse.js";
 
 const SIZE = { width: 864, height: 486 };
@@ -130,26 +130,75 @@ test("图片裁切 rect 正确导出并可回读，无法获取原图尺寸时�
   assert.ok(Math.abs((first.rect?.b ?? 0) - 25) < 0.5);
 });
 
-test("图片形状遮罩：ellipse/roundRect 使用 rounding，其它非常规形状提示 image-mask-unsupported", async (t) => {
+test("图片预设几何遮罩保留形状，仅非法名称降级", async (t) => {
   const doc = emptyDoc();
-  doc.slides[0].elements = [
-    makeImage({ id: "img-ellipse", order: 1, geom: "ellipse" }),
-    makeImage({ id: "img-round", order: 2, geom: "roundRect" }),
-    makeImage({ id: "img-diamond", order: 3, geom: "diamond" }),
-  ];
+  const shapes = ["ellipse", "roundRect", "diamond", "triangle", "star5", "hexagon"];
+  doc.slides[0].elements = shapes.map((geom, order) => makeImage({ geom, order }));
   const result = await exportPptx(normalizePresentation(doc));
-  const maskWarnings = result.warnings.filter((w) => w.code === "image-mask-unsupported");
-  assert.equal(maskWarnings.length, 1);
-  assert.equal(maskWarnings[0].severity, "lossy");
-  assert.match(maskWarnings[0].message, /diamond/);
-
+  assert.deepEqual(result.warnings, []);
+  const zip = await JSZip.loadAsync(result.buffer);
+  const xml = await zip.file("ppt/slides/slide1.xml")!.async("string");
+  for (const geom of shapes)
+    assert.ok(xml.includes(`<a:prstGeom prst="${geom}"><a:avLst/></a:prstGeom>`));
   const parsed = await parsePptx(result.buffer);
   t.after(() => releasePptxResources(parsed));
-  const [imgEllipse, imgRound] = parsed.slides[0].elements;
-  assert.equal(imgEllipse.type, "image");
-  assert.equal(imgEllipse.geom, "ellipse");
-  assert.equal(imgRound.type, "image");
-  assert.equal(imgRound.geom, "ellipse");
+  assert.deepEqual(
+    parsed.slides[0].elements.map((item) => item.type === "image" && item.geom),
+    shapes,
+  );
+  doc.slides[0].elements = [makeImage({ geom: "bad-mask" })];
+  const invalid = await exportPptx(normalizePresentation(doc));
+  assert.deepEqual(
+    invalid.warnings.map((w) => w.code),
+    ["image-mask-unsupported"],
+  );
+});
+
+test("音视频从注册资源、对象地址及数据地址写入，保留双关系和播放节点", async (t) => {
+  const assets = new AssetRegistry();
+  const doc = emptyDoc();
+  const audio = assets.registerBlob(new Blob(["ID3audio"], { type: "audio/mpeg" }));
+  URL.revokeObjectURL(audio.url);
+  const video = URL.createObjectURL(new Blob(["webm"], { type: "video/webm" }));
+  t.after(() => {
+    assets.dispose();
+    URL.revokeObjectURL(video);
+  });
+  const base = { left: 10, top: 25, width: 80, height: 30, ref: "" };
+  doc.slides[0].elements = [
+    { ...base, type: "audio", order: 0, id: "a", blob: audio.url },
+    { ...base, type: "video", order: 1, id: "v", blob: "data:video/mp4;base64,QUJD" },
+    { ...base, type: "video", order: 2, id: "w", blob: video },
+  ];
+  const result = await exportPptx(normalizePresentation(doc), assets);
+  assert.deepEqual(result.warnings, []);
+  const zip = await JSZip.loadAsync(result.buffer);
+  const xml = await zip.file("ppt/slides/slide1.xml")!.async("string");
+  const rels = await zip.file("ppt/slides/_rels/slide1.xml.rels")!.async("string");
+  const types = await zip.file("[Content_Types].xml")!.async("string");
+  for (const [i, [ext, mime, payload]] of [
+    ["mp3", "audio/mpeg", "ID3audio"],
+    ["mp4", "video/mp4", "ABC"],
+    ["webm", "video/webm", "webm"],
+  ].entries()) {
+    const filename = `media_kit_${i + 1}.${ext}`;
+    assert.equal(await zip.file("ppt/media/" + filename)!.async("string"), payload);
+    assert.equal(rels.split(filename).length, 3);
+    assert.ok(types.includes(mime));
+  }
+  assert.match(rels, /relationships\/audio"/);
+  assert.match(rels, /relationships\/video"/);
+  assert.equal(rels.match(/relationships\/media"/g)?.length, 3);
+  assert.equal(xml.match(/<p:pic>/g)?.length, 3);
+  assert.match(xml, /<a:audioFile r:link=/);
+  assert.match(xml, /<a:videoFile r:link=/);
+  assert.equal(xml.match(/<p14:media/g)?.length, 3);
+  const parsed = await parsePptx(result.buffer);
+  t.after(() => releasePptxResources(parsed));
+  assert.deepEqual(
+    parsed.slides[0].elements.map((item) => item.type),
+    ["audio", "video", "video"],
+  );
 });
 
 test("段落行距、段距、缩进、嵌套列表与字间距通过 htmlToRuns 正确转换且不产生多余空段", () => {
@@ -514,7 +563,7 @@ test("自定义 SVG 路径形状与形状图片填充均可无损导出并往返
   assert.equal(outImg.type, "image");
 });
 
-test("组合拍平每页仅合并一条 group-flattened 警告，并为子元素保留组合名前缀", async (t) => {
+test("原生组合与嵌套组合保留局部坐标、顺序和翻转旋转", async (t) => {
   const doc = emptyDoc();
   const child1: Shape = {
     ...createShape(SIZE, "rect", "#112233"),
@@ -559,18 +608,48 @@ test("组合拍平每页仅合并一条 group-flattened 警告，并为子元素
       rotate: 0,
       isFlipH: false,
       isFlipV: false,
-      elements: [child2],
+      elements: [
+        {
+          type: "group",
+          id: "g3",
+          name: "内层",
+          order: 0,
+          left: 17,
+          top: 8,
+          width: 120,
+          height: 80,
+          rotate: 30,
+          isFlipH: true,
+          isFlipV: false,
+          elements: [child2],
+        },
+        { ...child1, order: 1 },
+      ],
     },
   ];
   const result = await exportPptx(normalizePresentation(doc));
   const groupWarnings = result.warnings.filter((w) => w.code === "group-flattened");
-  assert.equal(groupWarnings.length, 1);
-  assert.equal(groupWarnings[0].severity, "info");
-
+  assert.deepEqual(groupWarnings, []);
+  const zip = await JSZip.loadAsync(result.buffer);
+  const xml = await zip.file("ppt/slides/slide1.xml")!.async("string");
+  assert.equal(xml.match(/<p:grpSp>/g)?.length, 3);
+  assert.doesNotMatch(xml, /__kit_/);
   const parsed = await parsePptx(result.buffer);
   t.after(() => releasePptxResources(parsed));
-  const names = parsed.slides[0].elements.map((el) => ("name" in el ? el.name : ""));
-  assert.deepEqual(names, ["头部组合/卡片A", "底部组合/图标B"]);
+  const [first, second] = parsed.slides[0].elements;
+  assert.equal(first.type, "group");
+  assert.equal(first.elements[0].left, 10);
+  assert.equal(second.type, "group");
+  assert.equal(second.top, 120);
+  const [inner, last] = [...second.elements].sort((a, b) => a.order - b.order);
+  assert.equal(inner.type, "group");
+  assert.equal(inner.left, 17);
+  assert.equal(inner.top, 8);
+  assert.equal(inner.rotate, 30);
+  assert.equal(inner.isFlipH, true);
+  assert.equal(inner.elements[0].left, 20);
+  assert.equal(inner.elements[0].top, 20);
+  assert.equal(last.type, "shape");
 });
 
 test("表格保留单元格段落样式、合并单元格外边框与缺失 rowH 补齐", async (t) => {
@@ -692,4 +771,79 @@ test("所有 warning 均包含 code 与 severity，并按 (slideNumber, code, el
   assert.equal(textGradWarnings.length, 1);
   assert.ok(warnings.some((w) => w.code === "media-skipped" && w.severity === "skipped"));
   assert.ok(warnings.some((w) => w.code === "math-rasterized" && w.severity === "info"));
+});
+
+test("气泡图保留坐标与大小，柱线组合图保留分组，混合回写迁移工作簿", async (t) => {
+  const doc = emptyDoc();
+  const base = {
+    type: "chart" as const,
+    top: 20,
+    left: 20,
+    width: 240,
+    height: 180,
+    colors: ["#112233"],
+  };
+  const group = {
+    colors: base.colors,
+    axisIds: ["1", "2"],
+    data: [
+      {
+        key: "销售",
+        values: [
+          { x: "0", y: 10 },
+          { x: "1", y: 20 },
+        ],
+        xlabels: { "0": "甲", "1": "乙" },
+      },
+    ],
+  };
+  const values = [
+    { x: 1, y: 2, size: 8 },
+    { x: 2, y: 5, size: 12 },
+  ];
+  doc.slides[0].elements = [
+    { ...base, id: "bubble", order: 0, chartType: "bubbleChart", data: [{ key: "气泡", values }] },
+    {
+      ...base,
+      id: "combo",
+      order: 1,
+      chartType: "comboChart",
+      groups: [
+        { ...group, chartType: "barChart", barDir: "col", seriesIndices: [0] },
+        {
+          ...group,
+          chartType: "lineChart",
+          seriesIndices: [1],
+          data: [{ ...group.data[0], key: "趋势" }],
+        },
+      ],
+    },
+  ];
+  const source = await exportPptx(normalizePresentation(doc));
+  assert.deepEqual(source.warnings, []);
+  doc.slides.push({ ...doc.slides[0] });
+  const input = normalizePresentation(doc);
+  const result = await exportPptx(input, undefined, {
+    sourceBuffer: source.buffer,
+    preservedSlideIds: new Set([input.slides[0].slideId]),
+  });
+  assert.equal(result.mode, "hybrid");
+  assert.deepEqual(result.warnings, []);
+  const zip = await JSZip.loadAsync(result.buffer);
+  assert.equal(zip.file(/^ppt\/embeddings\/.*\.xlsx$/).length, 4);
+  const parsed = await parsePptx(result.buffer);
+  t.after(() => releasePptxResources(parsed));
+  assert.equal(parsed.slides.length, 2);
+  for (const slide of parsed.slides) {
+    const [bubble, combo] = slide.elements;
+    assert.ok(bubble.type === "chart" && bubble.chartType === "bubbleChart");
+    assert.deepEqual(bubble.data[0].values, values);
+    assert.ok(combo.type === "chart" && combo.chartType === "comboChart");
+    assert.deepEqual(
+      combo.groups.map((group) => group.chartType),
+      ["barChart", "lineChart"],
+    );
+    assert.equal(combo.groups[1].data[0].key, "趋势");
+    assert.equal(combo.left, 20);
+  }
 });

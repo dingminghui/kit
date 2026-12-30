@@ -5,6 +5,7 @@ import type {
   EditorCommand,
   LayerAction,
 } from "../types.js";
+import { updateChartElement } from "./chartEdit.js";
 import { unionBounds } from "./geometry.js";
 import { canEnter, expandGroup, isGroup } from "./group.js";
 import { normalizeElements, normalizeSlide } from "./normalize.js";
@@ -211,6 +212,15 @@ function updateSlide(slide: EditableSlide, command: EditorCommand, version: numb
       );
       break;
     }
+    case "UPDATE_CHART":
+      elements = updateTree(items, (siblings) =>
+        siblings.map((item) => {
+          if (item.uid !== command.uid || item.type !== "chart" || item.locked) return item;
+          const next = updateChartElement(item, command.patch);
+          return next === item ? item : { ...next, uid: item.uid };
+        }),
+      );
+      break;
     case "UPDATE_TABLE_CELL":
       elements = updateTree(items, (siblings) =>
         siblings.map((item) =>
@@ -307,6 +317,25 @@ function availableSlideId(slides: EditableSlide[], version: number, requested?: 
   return id;
 }
 
+function editorSlideText(slide: EditableSlide) {
+  const text = [extractSlideText(slide)];
+  function visit(items: EditableElement[]) {
+    for (const item of items) {
+      if (isGroup(item)) visit(item.elements);
+      if (item.type !== "chart" || !("data" in item)) continue;
+      for (const series of item.data) {
+        text.push(series.key);
+        for (const { x, y } of series.values) {
+          const label = "xlabels" in series ? (series.xlabels[x] ?? x) : x;
+          text.push(String(label), String(y));
+        }
+      }
+    }
+  }
+  visit(slide.elements);
+  return text.filter(Boolean).join("\n");
+}
+
 export function applyCommand(
   doc: EditablePresentation,
   command: EditorCommand,
@@ -319,7 +348,7 @@ export function applyCommand(
     const slide = normalizeSlide({ ...command.slide, slideId }, slideId);
     const at = clamp(command.index ?? slides.length, 0, slides.length);
     slides.splice(at, 0, slide);
-    texts.splice(at, 0, extractSlideText(slide));
+    texts.splice(at, 0, editorSlideText(slide));
     return { ...doc, slides, slideTexts: texts };
   }
   const index = slides.findIndex((slide) => slide.slideId === command.slideId);
@@ -337,7 +366,7 @@ export function applyCommand(
         current.slideId,
       );
       slides[index] = replacement;
-      texts[index] = extractSlideText(replacement);
+      texts[index] = editorSlideText(replacement);
       break;
     }
     case "DUPLICATE_SLIDE":
@@ -365,7 +394,7 @@ export function applyCommand(
         command.type === "UPDATE_SLIDE_NOTE"
       )
         return { ...doc, slides };
-      texts[index] = extractSlideText(slide);
+      texts[index] = editorSlideText(slide);
     }
   }
   return { ...doc, slides, slideTexts: texts };

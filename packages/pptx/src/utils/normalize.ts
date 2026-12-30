@@ -26,11 +26,16 @@ export function normalizeSlide(slide: PptxSlideData, fallbackId: string): Editab
   const layoutElements = normalizeElements(slide.layoutElements, slideId + "/layout");
   for (const item of layoutElements) item.order -= layoutElements.length;
   const elements = normalizeElements(slide.elements, slideId);
-  return { ...slide, slideId, layoutElements, elements };
+  const normalized = { ...slide, slideId, layoutElements, elements };
+  delete normalized.sourceSlideNumber;
+  return normalized;
 }
 
 export function normalizePresentation(presentation: PptxPresentation): EditablePresentation {
-  const slides = presentation.slides.map((slide, index) => normalizeSlide(slide, "slide-" + index));
+  const slides = presentation.slides.map((slide, index) => ({
+    ...normalizeSlide(slide, "slide-" + index),
+    sourceSlideNumber: slide.sourceSlideNumber ?? index + 1,
+  }));
   return { ...presentation, slides, slideTexts: slides.map(extractSlideText) };
 }
 

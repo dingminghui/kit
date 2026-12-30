@@ -71,3 +71,68 @@ export function imageLoader(assets?: AssetRegistry) {
     return data;
   };
 }
+
+const mediaTypes = {
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+  ogg: "audio/ogg",
+  ogv: "video/ogg",
+} as const;
+
+export interface LoadedMedia {
+  kind: "audio" | "video";
+  bytes: Uint8Array;
+  ext: string;
+  mime: string;
+}
+
+export const mediaPoster =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAAAAACPAi4CAAAAiUlEQVR4nO3Wyw3AMAgD0IzU/ZejA/CxEYJGKjnjd4gS4DzFcxZYYIG7ASkDwhI+QAoBwBEhwBAAwAICIIEBIBBATFBARJCAL7CAS/CAIyQAm0gBFpEEtJAFFJEHpAp8fAe6cvId2JVjf8GJT/UDPz7SE+N8+1yA+dbZyMQb9wMyfvGStcACvwNeg3qXxQcYUO8AAAAASUVORK5CYII=";
+
+function mediaExtension(kind: LoadedMedia["kind"], type: string, ref: string, bytes: Uint8Array) {
+  if (type === "audio/x-wav" || type === "audio/wave") return "wav";
+  if (type === "audio/mp3") return "mp3";
+  if (type === "audio/x-m4a") return "m4a";
+  const entries = Object.entries(mediaTypes).filter(([, mime]) => mime.startsWith(kind + "/"));
+  const byType = entries.find(([, mime]) => mime === type);
+  if (byType) return byType[0];
+  const suffix = ref.split(/[?#]/)[0].split(".").pop()?.toLowerCase();
+  if (entries.some(([ext]) => ext === suffix)) return suffix;
+  const header = String.fromCharCode(...bytes.subarray(0, 12));
+  if (header.slice(4, 8) === "ftyp") return kind === "audio" ? "m4a" : "mp4";
+  if (header.startsWith("OggS")) return kind === "audio" ? "ogg" : "ogv";
+  if (kind === "video" && header.startsWith("\x1a\x45\xdf\xa3")) return "webm";
+  if (kind === "audio" && header.endsWith("WAVE")) return "wav";
+  if (kind === "audio" && (header.startsWith("ID3") || (bytes[0] === 255 && bytes[1] >= 224)))
+    return "mp3";
+}
+
+export async function loadMedia(
+  item: { type: LoadedMedia["kind"]; blob: string; ref: string },
+  assets?: AssetRegistry,
+): Promise<LoadedMedia | undefined> {
+  for (const url of new Set([item.blob, item.ref])) {
+    if (!url) continue;
+    try {
+      let blob = assets?.getBlob(url);
+      if (!blob) {
+        if (!/^(blob|data):/i.test(url)) continue;
+        const response = await fetch(url);
+        if (!response.ok) continue;
+        blob = await response.blob();
+      }
+      if (!blob.size) continue;
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const ext = mediaExtension(item.type, blob.type.split(";")[0], item.ref || url, bytes);
+      if (ext)
+        return { kind: item.type, bytes, ext, mime: mediaTypes[ext as keyof typeof mediaTypes] };
+    } catch {
+      // 原始对象地址可能已释放，继续尝试备用地址。
+    }
+  }
+}

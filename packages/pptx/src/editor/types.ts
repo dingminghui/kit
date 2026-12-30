@@ -7,6 +7,7 @@ import type {
   PptxSize,
   PptxSlideData,
 } from "../types.js";
+import type { ChartElement, ChartPatch } from "../utils/chartEdit.js";
 import type { AssetRegistry } from "../utils/normalize.js";
 import type { createEditorRuntime } from "./runtime.js";
 
@@ -22,7 +23,7 @@ type WithUid<T> = T extends { elements: (infer Child)[] }
   : T & { uid: string; rotate?: number; locked?: boolean; name?: string; role?: string };
 
 export type EditableElement = (
-  | WithUid<BaseElement>
+  | WithUid<Exclude<BaseElement, { type: "chart" }> | ChartElement>
   | (Omit<Group, "elements"> & {
       uid: string;
       elements: EditableElement[];
@@ -119,6 +120,7 @@ export type EditorCommand =
       | { type: "SET_ELEMENT_LOCKED"; uid: string; locked: boolean }
       | { type: "REORDER_ZINDEX"; ids: string[]; action: LayerAction }
       | { type: "REORDER_ELEMENT"; uid: string; index: number }
+      | { type: "UPDATE_CHART"; uid: string; patch: ChartPatch }
       | { type: "UPDATE_TABLE_CELL"; uid: string; row: number; col: number; patch: TableCellPatch }
       | { type: "INSERT_TABLE_ROW"; uid: string; index: number }
       | { type: "DELETE_TABLE_ROW"; uid: string; index: number }
@@ -191,6 +193,8 @@ export interface UsePptxEditorOptions {
   initialPresentation?: PptxPresentation;
   presentation?: PptxPresentation;
   assets?: AssetRegistry;
+  /** 原始 .pptx 二进制底本，提供时导出将启用未修改页无损保留的混合回写模式。 */
+  sourceBuffer?: ArrayBuffer;
   /** 编辑器中的所有页索引均从 0 开始。 */
   defaultSlideIndex?: number;
   slideIndex?: number;

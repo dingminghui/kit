@@ -1,6 +1,10 @@
 import type { BaseElement, Group, Slide } from "pptxtojson";
 import type { CSSProperties, MouseEvent, ReactNode, Ref } from "react";
-import type { EditableElement, PptxEditorController } from "./editor/types.js";
+import type {
+  EditableElement,
+  EditableSlide as EditorSlide,
+  PptxEditorController,
+} from "./editor/types.js";
 
 export type PreviewSource = string | File | Blob | ArrayBuffer | Uint8Array;
 export type PptxViewMode = "continuous" | "single";
@@ -22,7 +26,14 @@ export interface PptxExportWarning {
   severity?: PptxExportWarningSeverity;
 }
 
+export interface PptxExportOptions {
+  sourceBuffer?: ArrayBuffer;
+  preservedSlideIds?: ReadonlySet<string>;
+}
+
 export interface PptxExportResult {
+  mode?: "hybrid" | "rebuild";
+  preservedSlides?: number[];
   blob: Blob;
   buffer: ArrayBuffer;
   warnings: PptxExportWarning[];
@@ -38,6 +49,7 @@ export interface PptxElementMeta {
 export type PptxElement = (BaseElement | (Omit<Group, "elements"> & { elements: PptxElement[] })) &
   PptxElementMeta;
 export type PptxSlideData = Omit<Slide, "elements" | "layoutElements"> & {
+  sourceSlideNumber?: number;
   slideId?: string;
   index?: number;
   elements: PptxElement[];
@@ -66,6 +78,8 @@ export interface PptxSearchState {
   status: string;
 }
 export type * from "./editor/types.js";
+export type EditableSlide = EditorSlide & Pick<PptxSlideData, "sourceSlideNumber">;
+export type EditablePresentation = Omit<PptxPresentation, "slides"> & { slides: EditableSlide[] };
 
 export type PptxStatus = "idle" | "loading" | "ready" | "error";
 export interface PptxDocumentOptions {

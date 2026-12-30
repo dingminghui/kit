@@ -17,6 +17,7 @@ export { usePptxStream } from "./hooks/usePptxStream.js";
 export type { UsePptxStreamOptions } from "./hooks/usePptxStream.js";
 export type * from "./types.js";
 export { downloadPptx } from "./utils/actions.js";
+export * from "./utils/chartEdit.js";
 export { exportPptx } from "./utils/exportPptx.js";
 export { AssetRegistry, normalizePresentation } from "./utils/normalize.js";
 export { parsePptx, releasePptxResources } from "./utils/parse.js";

@@ -4,16 +4,18 @@ import type {
   EditableElement,
   EditablePresentation,
   EditableSlide,
+  PptxExportOptions,
   PptxExportResult,
   PptxExportWarning,
   PptxExportWarningSeverity,
   TextElement,
 } from "../types.js";
 import { addChart, addTable } from "./export/data.js";
+import { exportHybrid } from "./export/hybrid.js";
 import type { LoadedImage } from "./export/media.js";
-import { imageLoader } from "./export/media.js";
-import type { GradientPatch } from "./export/ooxml.js";
-import { applyOoxmlPatches, buildGradientXml } from "./export/ooxml.js";
+import { imageLoader, loadMedia, mediaPoster } from "./export/media.js";
+import type { ObjectPatch, SlidePatch } from "./export/ooxml.js";
+import { applyOoxmlPatches, buildGradient } from "./export/ooxml.js";
 import { fallbackShapeType, findPresetShapeType } from "./export/shapes.js";
 import type { Warn } from "./export/styles.js";
 import { outline, pxToIn, shadowProps, solidFill, verticalAlign } from "./export/styles.js";
@@ -30,8 +32,9 @@ interface Context {
   slideNumber: number;
   slide: PptxGenJS.Slide;
   shapes: typeof PptxGenJS.ShapeType;
+  assets?: AssetRegistry;
   load: ReturnType<typeof imageLoader>;
-  ooxmlPatches: GradientPatch[];
+  ooxmlPatches: SlidePatch[];
   nextMarkerId: () => number;
   warn: (
     message: string,
@@ -39,11 +42,6 @@ interface Context {
     severity: PptxExportWarningSeverity,
     item?: EditableElement,
   ) => void;
-}
-
-function buildObjectName(item: EditableElement, groupPrefix?: string) {
-  if (!groupPrefix) return item.name;
-  return `${groupPrefix}/${item.name || item.type}`;
 }
 
 const CUST_GEOM_SHAPE = "custGeom" as PptxGenJS.SHAPE_NAME;
@@ -73,29 +71,21 @@ function resolveShapeGeometry(
 }
 
 function resolveShapeFill(
-  ctx: Context,
   item: TextElement,
   warn: Warn,
-  objectName?: string,
-): { fill: PptxGenJS.ShapeFillProps; objectName?: string } {
+  patch: ObjectPatch,
+): PptxGenJS.ShapeFillProps {
   const { fill } = item;
-  if (fill?.type === "image") return { fill: { type: "none" }, objectName };
-  const gradXml = fill?.type === "gradient" && buildGradientXml(fill);
-  if (gradXml) {
-    const markerName = `__kit_grad_${ctx.nextMarkerId()}`;
-    ctx.ooxmlPatches.push({
-      slideNumber: ctx.slideNumber,
-      target: "shape",
-      markerName,
-      restoreName: objectName ?? item.name ?? item.type,
-      gradXml,
-    });
-    return { fill: { color: "000000" }, objectName: markerName };
+  if (fill?.type === "image") return { type: "none" };
+  if (fill?.type === "gradient") {
+    patch.gradient = buildGradient(fill) ?? undefined;
+    if (patch.gradient) return { color: "000000" };
   }
-  return { fill: solidFill(fill, warn) ?? { type: "none" }, objectName };
+  return solidFill(fill, warn) ?? { type: "none" };
 }
 
-async function addText(ctx: Context, item: TextElement, box: Box, warn: Warn, objectName?: string) {
+async function addText(ctx: Context, item: TextElement, box: Box, warn: Warn, patch: ObjectPatch) {
+  const objectName = patch.markerName;
   const { textInset: m } = item;
   const runs = htmlToRuns(item.content || "", warn);
   const line = outline(item);
@@ -133,7 +123,8 @@ async function addText(ctx: Context, item: TextElement, box: Box, warn: Warn, ob
     shape: geom?.shape,
     points: geom?.points,
     rectRadius: geom?.rectRadius,
-    ...resolveShapeFill(ctx, item, warn, objectName),
+    objectName,
+    fill: resolveShapeFill(item, warn, patch),
     isTextBox: item.type === "text",
     flipH: item.isFlipH,
     flipV: item.isFlipV,
@@ -177,17 +168,17 @@ function imageCrop(rect: Image["rect"], box: Box, loaded: LoadedImage, warn: War
 }
 
 function addImageElement(
-  slide: PptxGenJS.Slide,
+  ctx: Context,
   item: Image,
   box: Box,
   loaded: LoadedImage,
   warn: Warn,
-  objectName?: string,
+  patch: ObjectPatch,
 ) {
   const options: PptxGenJS.ImageProps = {
     ...box,
     data: loaded.data,
-    objectName,
+    objectName: patch.markerName,
     rotate: item.rotate,
     flipH: item.isFlipH,
     flipV: item.isFlipV,
@@ -195,53 +186,93 @@ function addImageElement(
     ...imageCrop(item.rect, box, loaded, warn),
   };
 
-  if (item.geom === "ellipse" || item.geom === "roundRect") {
-    options.rounding = true;
-  } else if (item.geom && item.geom !== "rect") {
-    warn(
-      `图片形状遮罩（${item.geom}）暂不支持导出，已退化为矩形`,
-      "image-mask-unsupported",
-      "lossy",
-    );
+  if (item.geom && item.geom !== "rect") {
+    if (
+      (Object.hasOwn(ctx.shapes, item.geom) &&
+        item.geom !== "custGeom" &&
+        item.geom !== "folderCorner") ||
+      extraPresets.has(item.geom)
+    )
+      patch.mask = item.geom;
+    else warn(`图片遮罩名称「${item.geom}」无效，已改用矩形`, "image-mask-unsupported", "lossy");
   }
-
-  slide.addImage(options);
+  ctx.slide.addImage(options);
 }
 
-async function addElements(ctx: Context, items: EditableElement[], groupPrefix?: string) {
-  const { slide, load } = ctx;
+// pptxgenjs 的枚举缺少连接符和部分标准预设。
+const extraPresets = new Set([
+  "foldedCorner",
+  "straightConnector1",
+  "bentConnector2",
+  "bentConnector3",
+  "bentConnector4",
+  "bentConnector5",
+  "curvedConnector2",
+  "curvedConnector3",
+  "curvedConnector4",
+  "curvedConnector5",
+]);
+
+async function addElements(ctx: Context, items: EditableElement[]): Promise<string[]> {
+  const { slide, load, slideNumber } = ctx;
+  const markers: string[] = [];
   for (const item of [...items].sort((a, b) => a.order - b.order)) {
     const warn: Warn = (message, code, severity) => ctx.warn(message, code, severity, item);
-    const objectName = buildObjectName(item, groupPrefix);
-    const { left: x, top: y } = item;
-    const box = { x: pxToIn(x), y: pxToIn(y), w: pxToIn(item.width), h: pxToIn(item.height) };
-    switch (item.type) {
-      case "group":
-      case "diagram":
-        if (item.type === "diagram" && !item.elements.length) {
+    const objectName = `__kit_object_${ctx.nextMarkerId()}`;
+    if (item.type === "group" || item.type === "diagram") {
+      if (
+        item.type === "diagram" ||
+        item.elements.some((child) => child.type === "diagram") ||
+        !(item.width > 0 && item.height > 0)
+      ) {
+        if (item.type === "diagram" && !item.elements.length)
           warn("图示缺少可导出的子元素，已跳过", "diagram-empty-skipped", "skipped");
-        } else {
-          ctx.warn("组合已拍平为独立元素", "group-flattened", "info");
-          const label = item.name || (item.type === "diagram" ? "图示" : "组合");
-          const nextPrefix = groupPrefix ? `${groupPrefix}/${label}` : label;
-          await addElements(ctx, expandGroup(item), nextPrefix);
-        }
-        break;
+        else if (item.type === "group")
+          warn("组合包含图示或尺寸无效，已按独立元素导出", "group-flattened", "info");
+        markers.push(...(await addElements(ctx, expandGroup(item))));
+      } else {
+        const children = await addElements(ctx, item.elements);
+        ctx.ooxmlPatches.push({
+          slideNumber,
+          target: "group",
+          group: item,
+          markerName: objectName,
+          children,
+        });
+        markers.push(objectName);
+      }
+      continue;
+    }
+    const patch: ObjectPatch & { slideNumber: number } = {
+      slideNumber,
+      target: "object",
+      markerName: objectName,
+      restoreName: item.name || item.type,
+    };
+    ctx.ooxmlPatches.push(patch);
+    markers.push(objectName);
+    const box = {
+      x: pxToIn(item.left),
+      y: pxToIn(item.top),
+      w: pxToIn(item.width),
+      h: pxToIn(item.height),
+    };
+    switch (item.type) {
       case "text":
       case "shape":
-        await addText(ctx, item, box, warn, objectName);
+        await addText(ctx, item, box, warn, patch);
         break;
       case "image": {
         const loaded = await load(item.blob, item.base64);
         if (!loaded) warn("图片读取失败，已跳过", "image-load-failed", "skipped");
-        else addImageElement(slide, item, box, loaded, warn, objectName);
+        else addImageElement(ctx, item, box, loaded, warn, patch);
         break;
       }
       case "table":
         addTable(slide, item, box, warn, objectName);
         break;
       case "chart":
-        addChart(slide, item, box, warn);
+        addChart(slide, item, box, warn, objectName);
         break;
       case "math": {
         const loaded = await load(item.picBlob, item.picBase64);
@@ -254,13 +285,22 @@ async function addElements(ctx: Context, items: EditableElement[], groupPrefix?:
         break;
       }
       case "audio":
-        warn("暂不支持导出音频，已跳过", "media-skipped", "skipped");
-        break;
       case "video":
-        warn("暂不支持导出视频，已跳过", "media-skipped", "skipped");
+        patch.media = await loadMedia(item, ctx.assets);
+        if (patch.media)
+          slide.addImage({
+            ...box,
+            objectName,
+            data: mediaPoster,
+            rotate: item.rotate,
+            flipH: item.isFlipH,
+            flipV: item.isFlipV,
+          });
+        else warn("音视频无法读取或格式不受支持，已跳过", "media-skipped", "skipped");
         break;
     }
   }
+  return markers;
 }
 
 async function setBackground(ctx: Context, fill: EditableSlide["fill"]) {
@@ -271,17 +311,17 @@ async function setBackground(ctx: Context, fill: EditableSlide["fill"]) {
     else warn("背景图片读取失败，已跳过", "background-image-failed", "skipped");
     return;
   }
-  const gradXml = fill?.type === "gradient" && buildGradientXml(fill);
-  if (gradXml) {
+  const gradient = fill?.type === "gradient" && buildGradient(fill);
+  if (gradient) {
     slide.background = { color: "FFFFFF" };
-    ctx.ooxmlPatches.push({ slideNumber, target: "background", gradXml });
+    ctx.ooxmlPatches.push({ slideNumber, target: "background", gradient });
     return;
   }
   const color = solidFill(fill, warn);
   if (color && color.transparency < 100) slide.background = color;
 }
 
-export async function exportPptx(
+async function rebuild(
   presentation: EditablePresentation,
   assets?: AssetRegistry,
 ): Promise<PptxExportResult> {
@@ -293,7 +333,7 @@ export async function exportPptx(
   const load = imageLoader(assets);
   const warnings: PptxExportWarning[] = [];
   const seenWarnings = new Set<string>();
-  const ooxmlPatches: GradientPatch[] = [];
+  const ooxmlPatches: SlidePatch[] = [];
   let markerCounter = 0;
   const nextMarkerId = () => ++markerCounter;
 
@@ -323,6 +363,7 @@ export async function exportPptx(
       slideNumber,
       slide,
       load,
+      assets,
       warn,
       shapes: pptx.ShapeType,
       ooxmlPatches,
@@ -336,5 +377,33 @@ export async function exportPptx(
   const rawBuffer = await pptx.write({ outputType: "arraybuffer" });
   if (!(rawBuffer instanceof ArrayBuffer)) throw new Error("生成的演示文稿格式无效");
   const buffer = await applyOoxmlPatches(rawBuffer, ooxmlPatches, slides.length);
-  return { blob: pptxBlob(buffer), buffer, warnings };
+  return { mode: "rebuild", blob: pptxBlob(buffer), buffer, warnings };
+}
+
+export async function exportPptx(
+  presentation: EditablePresentation,
+  assets?: AssetRegistry,
+  options?: PptxExportOptions,
+): Promise<PptxExportResult> {
+  if (options?.sourceBuffer && options.preservedSlideIds?.size) {
+    try {
+      const result = await exportHybrid(
+        presentation,
+        options.sourceBuffer,
+        options.preservedSlideIds,
+        (doc) => rebuild(doc, assets),
+      );
+      if (result) return result;
+    } catch {
+      const result = await rebuild(presentation, assets);
+      result.warnings.unshift({
+        slideNumber: 1,
+        severity: "info",
+        code: "hybrid-fallback",
+        message: "原文件无法安全回写，已全量重建。",
+      });
+      return result;
+    }
+  }
+  return rebuild(presentation, assets);
 }

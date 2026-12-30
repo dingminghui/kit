@@ -1,6 +1,8 @@
-import type { Image, Shape, Table, Text } from "pptxtojson";
+import type { Chart, Image, Shape, Table, Text } from "pptxtojson";
 import type { PptxElement } from "../types.js";
 import { alignElements } from "../utils/align.js";
+import type { ChartPatch, EditableChartType } from "../utils/chartEdit.js";
+import { createChart, isEditableChartType } from "../utils/chartEdit.js";
 import { PPTX_CLIPBOARD_MIME, serializeClipboardElements } from "../utils/clipboard.js";
 import { canEnter, findElementPath } from "../utils/group.js";
 import { createImage, createShape, createTextBox } from "../utils/insert.js";
@@ -125,6 +127,19 @@ export function elementCommands(
       },
       setImageCrop(uid: string, rect: ImageCropRect | undefined) {
         updateElementProps(uid, { rect });
+      },
+      insertChart(chartType: EditableChartType = "barChart", options: InsertOptions<Chart> = {}) {
+        const { size, themeColors } = read().presentation;
+        const { chartType: kind, ...props } = options;
+        const chart = createChart(
+          size,
+          kind && isEditableChartType(kind) ? kind : chartType,
+          themeColors,
+        );
+        insertElements([{ ...chart, ...props }]);
+      },
+      updateChart(uid: string, patch: ChartPatch) {
+        apply({ type: "UPDATE_CHART", uid, patch });
       },
       insertTable(rows = 3, cols = 3, options: InsertOptions<Table> = {}) {
         insertElements([{ ...createTable(read().presentation.size, rows, cols), ...options }]);

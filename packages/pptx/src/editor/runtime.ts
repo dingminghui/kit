@@ -1,4 +1,9 @@
-import type { PptxPresentation, PptxSlideData } from "../types.js";
+import type {
+  EditablePresentation,
+  EditableSlide,
+  PptxPresentation,
+  PptxSlideData,
+} from "../types.js";
 import { center } from "../utils/geometry.js";
 import { findElementPath, groupScope, localUpdates, worldToLocal } from "../utils/group.js";
 import { createPptxStore } from "../utils/history.js";
@@ -49,6 +54,13 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
     initial.presentation ??
     normalizeStreamPresentation({ taskId: "", slides: [] });
   const store = createPptxStore(doc);
+  const initialSlides = new Map<string, EditableSlide>();
+  function recordInitialSlides() {
+    initialSlides.clear();
+    for (const slide of store.getState().presentation.slides)
+      initialSlides.set(slide.slideId, slide);
+  }
+  recordInitialSlides();
   const owned = new AssetRegistry(initial.assets ? undefined : doc);
   const listeners = new Set<() => void>();
   let index = initial.slideIndex ?? initial.defaultSlideIndex ?? 0;
@@ -56,8 +68,8 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
   let path: string[] = [];
   let cropElementId: string | null = null;
   let transform: string[] | null = null;
-  const output = editorOutput(snapshot, () => options, owned, publish);
-  let state: PptxEditorState;
+  const output = editorOutput(snapshot, () => options, owned, publish, initialSlides);
+  let state: Omit<PptxEditorState, "presentation"> & { presentation: EditablePresentation };
   const read = () => state;
   const text = createTextSession(
     () => options,
@@ -251,6 +263,7 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
     finishTextEdit();
     cancelPreview();
     store.getState().loadPresentation(doc);
+    recordInitialSlides();
     if (!options.assets) owned.replace(doc.slides);
     elements.clearClipboard();
     index = options.defaultSlideIndex ?? 0;

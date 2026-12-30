@@ -1,4 +1,6 @@
 import type { Chart, ChartGroup, CommonChart, ScatterPoint } from "pptxtojson";
+import type { ChartElement } from "./chartEdit.js";
+import { chartColor } from "./chartEdit.js";
 import { clamp } from "./source.js";
 
 type Group = Exclude<Chart, { chartType: "comboChart" }> | ChartGroup;
@@ -28,9 +30,14 @@ interface Layout {
   axes: string[];
   labels: (Point & { text: string; anchor: "start" | "end" | "middle" })[];
   legend: (Point & Legend)[];
+  dataLabels: (Point & { text: string })[];
 }
 
-const defaults = ["#4472c4", "#ed7d31", "#a5a5a5", "#ffc000", "#5b9bd5", "#70ad47"];
+function dataLabel(layout: Layout, point: Point, value: number, percent = false) {
+  if (!Number.isFinite(value)) return;
+  const text = String(Number(value.toPrecision(6))) + (percent ? "%" : "");
+  layout.dataLabels.push({ ...point, text });
+}
 
 function niceAxis(values: number[], percent = false) {
   let min = 0;
@@ -68,9 +75,7 @@ function normalize(chart: Chart, theme: string[]) {
   const groups: Group[] = chart.chartType === "comboChart" ? chart.groups : [chart];
   const series: Series[] = [];
   const categories = new Map<string, string>();
-  const palette = theme.length ? theme : defaults;
-  const colorAt = (i: number) =>
-    chart.colors[i] || palette[i % palette.length] || defaults[i % defaults.length];
+  const colorAt = (i: number) => chartColor(chart.colors, theme, i);
   for (const group of groups) {
     const axis = "axisIds" in group ? (group.axisIds.at(-1) ?? "") : "";
     const stacked = isStacked(group);
@@ -133,7 +138,7 @@ function arc(cx: number, cy: number, r: number, hole: number, start: number, end
 
 function pie(
   layout: Layout,
-  chart: CommonChart,
+  chart: CommonChart & { showDataLabels?: boolean },
   width: number,
   height: number,
   colorAt: (i: number) => string,
@@ -143,19 +148,30 @@ function pie(
   const percent = parseFloat(chart.holeSize ?? "");
   const hole = Number.isFinite(percent) ? clamp(percent / 100, 0, 0.95) : 0.5;
   const inner = chart.chartType === "doughnutChart" ? radius * hole : 0;
-  const thickness = (radius - inner) / rings.length;
+  const thickness = (radius - inner) / Math.max(1, rings.length);
   rings.forEach(({ values }, ring) => {
     let start = -Math.PI / 2;
-    const total = values.reduce((sum, { y }) => sum + Math.abs(y), 0);
+    const total = values.reduce((sum, { y }) => (Number.isFinite(y) ? sum + Math.abs(y) : sum), 0);
     if (!total) return;
     const r = inner + thickness * ring;
     values.forEach(({ y }, i) => {
-      if (!y) return;
+      if (!y || !Number.isFinite(y)) return;
       const end = start + (Math.abs(y) / total) * 2 * Math.PI;
       layout.marks.push({
         path: arc(width / 2, height / 2, r + thickness, r, start, end),
         fill: colorAt(i),
       });
+      const mid = (start + end) / 2;
+      const distance = r + thickness * (r ? 0.5 : 0.65);
+      if (chart.showDataLabels && (end - start) * distance > layout.font * 1.5)
+        dataLabel(
+          layout,
+          {
+            x: width / 2 + distance * Math.cos(mid),
+            y: height / 2 + distance * Math.sin(mid),
+          },
+          y,
+        );
       start = end;
     });
   });
@@ -196,6 +212,7 @@ function drawSeries(
   band: number,
   horizontal: boolean,
   bubbleMax: number,
+  showLabels: boolean,
 ) {
   const { group, values, color, index } = series;
   if (!values.length) return;
@@ -213,10 +230,34 @@ function drawSeries(
         ? `M${start.x} ${y + offset}H${x}v${width}H${start.x}Z`
         : `M${x + offset} ${start.y}V${y}h${width}V${start.y}Z`;
       layout.marks.push({ path, fill: color });
+      if (showLabels) {
+        const center = offset + width / 2;
+        const position = horizontal
+          ? { x: (start.x + x) / 2, y: y + center }
+          : { x: x + center, y: (start.y + y) / 2 };
+        dataLabel(
+          layout,
+          position,
+          values[i].y - values[i].base,
+          "grouping" in group && group.grouping === "percentStacked",
+        );
+      }
     });
     return;
   }
+  if (showLabels) {
+    points.forEach(({ x, y }, i) => {
+      const { y: value, base } = values[i];
+      dataLabel(
+        layout,
+        { x, y: y - layout.font * 0.65 },
+        value - base,
+        "grouping" in group && group.grouping === "percentStacked",
+      );
+    });
+  }
   if (type.startsWith("area")) {
+    if (points.length === 1) layout.dots.push({ ...points[0], color, radius: layout.font * 0.3 });
     layout.marks.push({
       path: line(points) + line(bases.reverse()).replace("M", "L") + "Z",
       fill: color,
@@ -252,10 +293,19 @@ function drawSeries(
     for (const p of points) layout.dots.push({ ...p, color, radius: layout.font * 0.3 });
 }
 
-export function chartLayout(chart: Chart, themeColors: string[]): Layout | null {
+export function chartLayout(chart: ChartElement, themeColors: string[]): Layout | null {
   const { width, height } = chart;
   const font = clamp(Math.min(width, height) / 20, 7, 14);
-  const layout: Layout = { font, marks: [], dots: [], labels: [], grid: [], axes: [], legend: [] };
+  const layout: Layout = {
+    font,
+    marks: [],
+    dots: [],
+    labels: [],
+    grid: [],
+    axes: [],
+    legend: [],
+    dataLabels: [],
+  };
   const { series, categories, colorAt } = normalize(chart, themeColors);
   if (!series.some((item) => item.values.length)) return null;
   if (
@@ -370,7 +420,7 @@ export function chartLayout(chart: Chart, themeColors: string[]): Layout | null 
       if (horizontal) return { x: left + w * value, y: bottom - h * pos };
       return { x: left + w * pos, y: bottom - h * value };
     }
-    drawSeries(layout, item, project, band, horizontal, bubbleMax || 1);
+    drawSeries(layout, item, project, band, horizontal, bubbleMax || 1, !!chart.showDataLabels);
   }
   return layout;
 }

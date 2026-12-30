@@ -1,5 +1,5 @@
 import type PptxGenJS from "pptxgenjs";
-import type { Border, Chart, Table, TableCell } from "pptxtojson";
+import type { Border, Chart, ChartGroup, Table, TableCell } from "pptxtojson";
 import { htmlToRuns, normalizeColor } from "../htmlToRuns.js";
 import type { Warn } from "./styles.js";
 import { pxToIn, verticalAlign } from "./styles.js";
@@ -119,53 +119,94 @@ const charts: Partial<Record<Chart["chartType"], PptxGenJS.CHART_NAME>> = {
   doughnutChart: "doughnut",
   areaChart: "area",
   scatterChart: "scatter",
+  bubbleChart: "bubble",
 };
 
-export function addChart(
-  slide: PptxGenJS.Slide,
-  chart: Chart,
-  box: PptxGenJS.PositionProps,
+function chartSeries(
+  chart: Exclude<Chart, { chartType: "comboChart" }> | ChartGroup,
   warn: Warn,
-) {
+): PptxGenJS.IChartMulti | undefined {
   const type = charts[chart.chartType];
-  if (!type || chart.chartType === "comboChart" || chart.chartType === "bubbleChart") {
-    warn(`暂不支持此图表类型（${chart.chartType}），已跳过`, "chart-unsupported", "skipped");
-    return;
-  }
-  if (!chart.data[0]?.values.length) {
-    warn("图表缺少数据，已跳过", "chart-empty-skipped", "skipped");
-    return;
-  }
+  if (!type || !chart.data[0]?.values.length) return;
   const colors = chart.colors
     .map((value) => normalizeColor(value)?.color)
     .filter((value): value is string => !!value);
-  const options = { ...box, chartColors: colors.length ? colors : undefined };
-  if (chart.chartType === "scatterChart") {
-    // pptxgenjs 的散点图使用第一组数据作为所有系列共用的横坐标。
+  const options: PptxGenJS.IChartOpts = {};
+  if (colors.length) options.chartColors = colors;
+  if (chart.chartType === "scatterChart" || chart.chartType === "bubbleChart") {
     const x = chart.data[0].values.map((point) => point.x);
-    const data = chart.data.map((series) => ({
-      name: series.key,
-      values: series.values.map((point) => point.y),
-    }));
     if (
       chart.data.some(
         (series) =>
           series.values.length !== x.length || series.values.some((point, i) => point.x !== x[i]),
       )
+    ) {
+      warn("图表已统一使用首个系列的横坐标", "chart-scatter-x-unified", "lossy");
+    }
+    const data: PptxGenJS.OptsChartData[] = [{ name: "横坐标", values: x }];
+    for (const series of chart.data) {
+      const row: PptxGenJS.OptsChartData = {
+        name: series.key,
+        values: series.values.map((point) => point.y),
+      };
+      if (type === "bubble")
+        row.sizes = series.values.map((point) => ("size" in point ? Number(point.size) : 1));
+      data.push(row);
+    }
+    if (
+      chart.chartType === "bubbleChart" &&
+      ((chart.bubbleScale && chart.bubbleScale !== 100) ||
+        chart.sizeRepresents === "w" ||
+        chart.showNegBubbles)
     )
-      warn("散点图已统一使用首个系列的横坐标", "chart-scatter-x-unified", "lossy");
-    slide.addChart(type, [{ name: "横坐标", values: x }, ...data], options);
-    return;
+      warn("气泡图已保留原始数值，气泡缩放与负值显示使用默认设置", "chart-bubble-style", "lossy");
+    return { type, data, options };
   }
   const data = chart.data.map((series) => ({
     name: series.key,
     labels: series.values.map((point) => series.xlabels[point.x] ?? point.x),
     values: series.values.map((point) => point.y),
   }));
-  slide.addChart(type, data, {
-    ...options,
-    barDir: chart.barDir,
-    barGrouping: chart.grouping,
-    holeSize: parseFloat(chart.holeSize ?? "") || undefined,
-  });
+  if (chart.barDir) options.barDir = chart.barDir;
+  if (chart.grouping) options.barGrouping = chart.grouping;
+  if (chart.holeSize) options.holeSize = parseFloat(chart.holeSize) || undefined;
+  return { type, data, options };
+}
+
+export function addChart(
+  slide: PptxGenJS.Slide,
+  chart: Chart,
+  box: PptxGenJS.PositionProps,
+  warn: Warn,
+  objectName?: string,
+) {
+  const options = { ...box, objectName };
+  if (chart.chartType !== "comboChart") {
+    const series = chartSeries(chart, warn);
+    if (series) slide.addChart(series.type, series.data, { ...options, ...series.options });
+    else if (!charts[chart.chartType])
+      warn(`暂不支持此图表类型（${chart.chartType}），已跳过`, "chart-unsupported", "skipped");
+    else warn("图表缺少数据，已跳过", "chart-empty-skipped", "skipped");
+    return;
+  }
+  const groups = chart.groups
+    .map((group) => chartSeries(group, warn))
+    .filter((group) => group !== undefined);
+  const main = groups[0];
+  if (!main) {
+    warn("组合图没有可导出的系列，已跳过", "chart-empty-skipped", "skipped");
+    return;
+  }
+  const compatible = groups.filter((group) => ["bar", "line", "area"].includes(group.type));
+  if (compatible.length < 2 || !compatible.includes(main)) {
+    slide.addChart(main.type, main.data, { ...options, ...main.options });
+    warn("组合图仅导出首个可用图表组", "chart-combo-primary", "lossy");
+    return;
+  }
+  if (compatible.length !== chart.groups.length)
+    warn("组合图仅保留有数据的柱形、折线与面积图组", "chart-combo-partial", "lossy");
+  if (new Set(chart.groups.map((group) => group.axisIds.join(","))).size > 1)
+    warn("组合图的多组坐标轴已合并为主坐标轴", "chart-combo-axes", "lossy");
+  // 多组图表在 4.x 运行时从第二个参数读取选项，类型声明仍要求传入数组。
+  slide.addChart(compatible, options as unknown as []);
 }
