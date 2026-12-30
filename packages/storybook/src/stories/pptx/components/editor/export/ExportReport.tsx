@@ -1,29 +1,13 @@
-import type {
-  PptxEditorController,
-  PptxExportResult,
-  PptxExportWarning,
-  PptxExportWarningSeverity,
-} from "@kit/pptx";
+import type { PptxEditorController, PptxExportWarning, PptxExportWarningSeverity } from "@kit/pptx";
 import { AlertTriangle, ChevronRight, Info, X, XCircle } from "lucide-react";
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ToolbarButton } from "../../../../../components/ui/ToolbarButton.js";
-
-export const ExportModeContext = createContext<
-  Pick<PptxExportResult, "mode" | "preservedSlides"> | undefined
->(undefined);
-
-export function ExportModeLabel() {
-  const report = useContext(ExportModeContext);
-  if (!report) return null;
-  if (report.mode === "hybrid")
-    return <>混合回写，已无损保留 {report.preservedSlides?.length ?? 0} 页原生内容</>;
-  return <>全量重建</>;
-}
 
 interface ExportReportProps {
   editor: PptxEditorController;
   warnings: PptxExportWarning[];
+  title?: string;
   anchorEl: HTMLElement | null;
   onClose: () => void;
 }
@@ -75,7 +59,13 @@ function computePosition(anchorEl: HTMLElement | null) {
   return { top, right };
 }
 
-export function ExportReport({ editor, warnings, anchorEl, onClose }: ExportReportProps) {
+export function ExportReport({
+  editor,
+  warnings,
+  title = "导出提示",
+  anchorEl,
+  onClose,
+}: ExportReportProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState(() => computePosition(anchorEl));
   const groups = useMemo(() => groupBySlide(warnings), [warnings]);
@@ -126,7 +116,9 @@ export function ExportReport({ editor, warnings, anchorEl, onClose }: ExportRepo
       <div className="flex items-center justify-between border-b border-border px-3 py-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold">
           <AlertTriangle size={14} className="text-primary" aria-hidden />
-          <span>导出提示（{warnings.length} 项）</span>
+          <span>
+            {title}（{warnings.length} 项）
+          </span>
         </div>
         <ToolbarButton
           icon={X}
@@ -134,9 +126,6 @@ export function ExportReport({ editor, warnings, anchorEl, onClose }: ExportRepo
           className="h-6 min-w-6 px-1"
           onClick={onClose}
         />
-      </div>
-      <div className="px-3 pt-2 text-xs text-secondary">
-        <ExportModeLabel />
       </div>
       <div className="overflow-y-auto p-2">
         {groups.map((group) => (

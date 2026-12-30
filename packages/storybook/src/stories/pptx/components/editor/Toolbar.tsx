@@ -13,15 +13,17 @@ export type EditorProps = { editor: PptxEditorController };
 
 export function ExportButton({ editor }: EditorProps) {
   const [error, setError] = useState("");
-  const [warnings, setWarnings] = useState<PptxExportWarning[]>([]);
+  const [exportedWarnings, setExportedWarnings] = useState<PptxExportWarning[] | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const triggerRef = useRef<HTMLDivElement>(null);
+  const activeWarnings = exportedWarnings ?? editor.pendingExportWarnings;
+  const reportTitle = exportedWarnings ? "导出提示" : "导出前提示（全量重建）";
 
   async function download() {
     setError("");
     try {
       const result = await editor.downloadPptx();
-      setWarnings(result.warnings);
+      setExportedWarnings(result.warnings);
       setReportOpen(result.warnings.length > 0);
     } catch {
       setError("导出失败，请重试");
@@ -34,7 +36,7 @@ export function ExportButton({ editor }: EditorProps) {
           {error}
         </span>
       )}
-      {warnings.length > 0 && (
+      {activeWarnings.length > 0 && (
         <ToolbarButton
           icon={AlertTriangle}
           label="查看导出提示"
@@ -42,7 +44,7 @@ export function ExportButton({ editor }: EditorProps) {
           aria-pressed={reportOpen}
           onClick={() => setReportOpen((open) => !open)}
         >
-          提示 ({warnings.length})
+          提示 ({activeWarnings.length})
         </ToolbarButton>
       )}
       <ToolbarButton
@@ -54,10 +56,11 @@ export function ExportButton({ editor }: EditorProps) {
       >
         {editor.isExporting ? "导出中" : "导出 .pptx"}
       </ToolbarButton>
-      {reportOpen && warnings.length > 0 && (
+      {reportOpen && activeWarnings.length > 0 && (
         <ExportReport
           editor={editor}
-          warnings={warnings}
+          warnings={activeWarnings}
+          title={reportTitle}
           anchorEl={triggerRef.current}
           onClose={() => setReportOpen(false)}
         />
