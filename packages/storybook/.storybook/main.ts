@@ -16,6 +16,11 @@ const config: StorybookConfig = {
         // 各格式按 Story 分包，预算包含 Storybook 运行时和独立的文档引擎。
         chunkSizeWarningLimit: 1200,
         rollupOptions: {
+          output: {
+            manualChunks(id) {
+              if (/\/node_modules\/(echarts|zrender)\//.test(id)) return "pptx-charts";
+            },
+          },
           onwarn(warning, warn) {
             const id = warning.id ?? "";
             // 浏览器工作台不使用服务端组件，Rollup 会忽略这些依赖的客户端指令。

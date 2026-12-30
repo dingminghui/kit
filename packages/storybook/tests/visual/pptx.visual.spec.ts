@@ -9,68 +9,17 @@ import {
   waitForFontsAndImages,
 } from "./helpers.js";
 
-interface ReadonlyCase {
-  name: string;
-  file: string;
-  slide: number;
-  snapshot: string;
-}
+const showcase = "kit-pptx-feature-showcase.pptx";
+const original = "pg-3b1c70f630974227.pptx";
 
-const READONLY_CASES: ReadonlyCase[] = [
-  {
-    name: "deck_final 首页",
-    file: "deck_final.pptx",
-    slide: 1,
-    snapshot: "readonly-deck-final-p1.png",
-  },
-  {
-    name: "deck_final 上下标页",
-    file: "deck_final.pptx",
-    slide: 3,
-    snapshot: "readonly-deck-final-p3.png",
-  },
-  {
-    name: "shapes-and-fills 首页",
-    file: "shapes-and-fills.pptx",
-    slide: 1,
-    snapshot: "readonly-shapes-and-fills-p1.png",
-  },
-  {
-    name: "shapes-and-fills 第 2 页",
-    file: "shapes-and-fills.pptx",
-    slide: 2,
-    snapshot: "readonly-shapes-and-fills-p2.png",
-  },
-  {
-    name: "患者病例 首页",
-    file: "患者病例.pptx",
-    slide: 1,
-    snapshot: "readonly-patient-case-p1.png",
-  },
-  {
-    name: "患者病例 图片页",
-    file: "患者病例.pptx",
-    slide: 2,
-    snapshot: "readonly-patient-case-p2.png",
-  },
-  {
-    name: "pg-62a3c68040d44f80 表格与上下标页",
-    file: "pg-62a3c68040d44f80.pptx",
-    slide: 5,
-    snapshot: "readonly-pg-table-sub-p5.png",
-  },
-  {
-    name: "NSCLC 病例 翻转元素页",
-    file: "11.19邢士刚MET14跳突NSCLC病例分享-病例分享.pptx",
-    slide: 12,
-    snapshot: "readonly-nsclc-flip-p12.png",
-  },
-  {
-    name: "pg-afc07cf74bab4635 后端大标题卡片页",
-    file: "pg-afc07cf74bab4635.pptx",
-    slide: 1,
-    snapshot: "readonly-pg-afc07-p1.png",
-  },
+const READONLY_CASES = [
+  ...Array.from({ length: 12 }, (_, index) => ({
+    name: `综合演示第 ${index + 1} 页`,
+    file: showcase,
+    slide: index + 1,
+    snapshot: `readonly-showcase-p${index + 1}.png`,
+  })),
+  { name: "原始样例首页", file: original, slide: 1, snapshot: "readonly-pg-3b1c-p1.png" },
 ];
 
 test.describe("PPTX 只读预览视觉回归", () => {
@@ -85,31 +34,25 @@ test.describe("PPTX 只读预览视觉回归", () => {
   }
 });
 
-interface InlineEditCase {
-  name: string;
-  file: string;
-  slide: number;
-  snapshot: string;
-}
-
-const INLINE_EDIT_CASES: InlineEditCase[] = [
+const INLINE_EDIT_CASES = [
   {
-    name: "deck_final 首页双击内联编辑对齐",
-    file: "deck_final.pptx",
+    name: "综合演示封面双击编辑",
+    file: showcase,
     slide: 1,
-    snapshot: "editor-inline-deck-final-p1.png",
+    snapshot: "editor-inline-showcase-p1.png",
   },
   {
-    name: "deck_final 上下标页双击内联编辑对齐",
-    file: "deck_final.pptx",
-    slide: 3,
-    snapshot: "editor-inline-deck-final-p3.png",
+    name: "上下标双击编辑",
+    file: showcase,
+    slide: 2,
+    textMatch: "E = mc",
+    snapshot: "editor-inline-showcase-p2.png",
   },
   {
-    name: "患者病例 首页双击内联编辑对齐",
-    file: "患者病例.pptx",
+    name: "原始样例首页双击编辑",
+    file: original,
     slide: 1,
-    snapshot: "editor-inline-patient-case-p1.png",
+    snapshot: "editor-inline-pg-3b1c-p1.png",
   },
 ];
 
@@ -120,7 +63,7 @@ test.describe("PPTX 编辑态内联排版一致性", () => {
       await stabilizePage(page);
 
       const slide = await openEditorSamplePage(page, item.file, item.slide);
-      const target = await findEditableTextTarget(page);
+      const target = await findEditableTextTarget(page, item.textMatch);
 
       await page.mouse.dblclick(
         target.viewportBox.x + target.viewportBox.width / 2,
@@ -159,18 +102,18 @@ test.describe("PPTX 编辑态内联排版一致性", () => {
     });
   }
 
-  test("pg-afc07cf74bab4635 组合内大标题穿透编辑行距零跳动与字体映射去重", async ({ page }) => {
+  test("综合演示第 9 页组合内大标题穿透编辑行距零跳动与字体映射去重", async ({ page }) => {
     await page.goto(EDITOR_STORY_URL, { waitUntil: "domcontentloaded" });
     await stabilizePage(page);
 
-    const slide = await openEditorSamplePage(page, "pg-afc07cf74bab4635.pptx", 1);
+    const slide = await openEditorSamplePage(page, showcase, 9);
 
     // 校验文档级 @font-face 引用计数去重（多页缩略图 + 主画布仅挂载 1 份 <style>）
     await expect(page.locator("style[data-pptx-font-map]")).toHaveCount(1);
 
     const titleParagraph = slide
       .locator("[data-pptx-text] p")
-      .filter({ hasText: "偏头痛总挑最要紧的" })
+      .filter({ hasText: "潮汐观测站" })
       .first();
     await expect(titleParagraph).toBeVisible();
     const readonlyBox = await titleParagraph.boundingBox();
@@ -197,7 +140,7 @@ test.describe("PPTX 编辑态内联排版一致性", () => {
     expect(Math.abs(editBox!.height - readonlyBox!.height)).toBeLessThanOrEqual(4);
 
     const canvas = page.locator("[data-pptx-editor-canvas]");
-    await expect(canvas).toHaveScreenshot("editor-inline-pg-afc07-p1.png");
+    await expect(canvas).toHaveScreenshot("editor-inline-showcase-p9.png");
 
     // 退出编辑后切换关闭字体替身映射，校验 <style> 清理归零
     await page.keyboard.press("Escape");

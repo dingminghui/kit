@@ -13,5 +13,5 @@
     "verbatimModuleSyntax": true,
     "jsx": "react-jsx"
   },
-  "include": [".storybook", "src"]
+  "include": [".storybook", "src", "scripts"]
 }

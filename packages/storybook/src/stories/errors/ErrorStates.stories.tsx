@@ -26,7 +26,7 @@ const VALID_SOURCES: Record<FormatKind, string> = {
   pdf: `/samples/pdf/${encodeURIComponent("2025-12-08检查单.pdf")}`,
   docx: `/samples/docx/${encodeURIComponent("简要病史.docx")}`,
   excel: `/samples/excel/${encodeURIComponent("投放内容.xlsx")}`,
-  pptx: "/samples/pptx/deck_final.pptx",
+  pptx: "/samples/pptx/kit-pptx-feature-showcase.pptx",
 };
 
 const MISSING_SOURCES: Record<FormatKind, string> = {

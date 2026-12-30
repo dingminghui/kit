@@ -1,18 +1,10 @@
 import type { PptxElement, PptxPresentation, PptxSlideData } from "@kit/pptx";
 import { parsePptx } from "@kit/pptx";
 
-export const DECK_FINAL_FILE = "deck_final.pptx";
-export const DECK_FINAL_URL = "/samples/pptx/deck_final.pptx";
-export const DECK_FINAL_TITLE = "左乙拉西坦：癫痫规范化治疗的循证证据链";
-
-export const PPTX_DEMO_FILES = [
-  "deck_final.pptx",
-  "11.19邢士刚MET14跳突NSCLC病例分享-病例分享.pptx",
-  "患者病例.pptx",
-  "pg-3b1c70f630974227.pptx",
-  "pg-62a3c68040d44f80.pptx",
-  "pg-afc07cf74bab4635.pptx",
-];
+export const DECK_FINAL_FILE = "kit-pptx-feature-showcase.pptx";
+export const DECK_FINAL_URL = pptxSampleUrl(DECK_FINAL_FILE);
+export const DECK_FINAL_TITLE = "@kit/pptx 全功能与边界特性演示";
+export const PPTX_DEMO_FILES = [DECK_FINAL_FILE, "pg-3b1c70f630974227.pptx"];
 
 export function pptxSampleUrl(file: string) {
   return `/samples/pptx/${encodeURIComponent(file)}`;

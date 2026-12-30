@@ -131,7 +131,7 @@ export async function findEditableTextTarget(page: Page): Promise<EditableTextTa
       // 跳过表格等复合容器，仅选取可直接进入内联文本编辑的文本块
       if (el.querySelector("table")) continue;
       const text = (el.textContent ?? "").trim();
-      if (text.length < 4) continue;
+      if (text.length < 4 || !text.includes(textMatch)) continue;
       const rect = el.getBoundingClientRect();
       if (rect.width < 80 || rect.height < 20) continue;
       return {
@@ -146,7 +146,7 @@ export async function findEditableTextTarget(page: Page): Promise<EditableTextTa
       };
     }
     return null;
-  });
+  }, textMatch);
 
   expect(target, "当前页未找到可进入内联编辑的文本元素").not.toBeNull();
   return target!;

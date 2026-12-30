@@ -10,7 +10,7 @@ import {
 } from "../utils/deck.js";
 
 export interface UseGenerationOptions {
-  /** 要流式模拟的样例文件名，默认 deck_final.pptx */
+  /** 要流式模拟的样例文件名，默认 kit-pptx-feature-showcase.pptx */
   file?: string;
   /** 指定模拟单页失败的 0-based 页码；默认不注入失败，全量正常生成 */
   failedPageIndex?: number;
