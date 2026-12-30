@@ -1,6 +1,5 @@
-import { Lock, LockOpen } from "lucide-react";
-import { ToolbarButton } from "../../../../components/ui/ToolbarButton.js";
 import { ChartEditor } from "./ChartEditor.js";
+import { LayerTree } from "./LayerTree.js";
 import { Opacity } from "./Opacity.js";
 import { TextFormat } from "./TextFormat.js";
 import type { EditorProps } from "./Toolbar.js";
@@ -72,48 +71,7 @@ export function Inspector({ editor }: EditorProps) {
         <h2 className="caption">位置与尺寸</h2>
         <Geometry editor={editor} />
       </section>
-      <section className="p-4">
-        <div className="flex justify-between">
-          <h2 className="caption">图层 · {editor.scopeElements.length}</h2>
-          {editor.activeGroup && <ToolbarButton label="退出组合" onClick={editor.exitGroup} />}
-        </div>
-        {editor.scopeElements
-          .slice()
-          .reverse()
-          .map((item) => (
-            <div key={item.uid} className="cluster py-0.5">
-              <ToolbarButton
-                className="min-w-0 flex-1 justify-start"
-                label={item.name || item.type}
-                aria-pressed={editor.selectedIds.includes(item.uid)}
-                onClick={(e) => {
-                  let ids = [item.uid];
-                  if (e.shiftKey) {
-                    ids = editor.selectedIds.includes(item.uid)
-                      ? editor.selectedIds.filter((id) => id !== item.uid)
-                      : [...editor.selectedIds, item.uid];
-                  }
-                  editor.selectElements(ids);
-                }}
-                onDoubleClick={() => {
-                  if (item.type === "group") editor.enterGroup(item.uid);
-                  else editor.startTextEdit(item.uid);
-                }}
-              >
-                <span className="truncate">{item.name || item.type}</span>
-              </ToolbarButton>
-              <ToolbarButton
-                icon={item.locked ? Lock : LockOpen}
-                label={(item.locked ? "解锁" : "锁定") + (item.name || item.type)}
-                aria-pressed={!!item.locked}
-                onClick={() => {
-                  editor.finishTextEdit();
-                  editor.setElementLocked(item.uid, !item.locked);
-                }}
-              />
-            </div>
-          ))}
-      </section>
+      <LayerTree editor={editor} />
     </aside>
   );
 }
