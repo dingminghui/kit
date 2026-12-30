@@ -1,8 +1,25 @@
-import type { PptxEditorController, PptxExportWarning, PptxExportWarningSeverity } from "@kit/pptx";
+import type {
+  PptxEditorController,
+  PptxExportResult,
+  PptxExportWarning,
+  PptxExportWarningSeverity,
+} from "@kit/pptx";
 import { AlertTriangle, ChevronRight, Info, X, XCircle } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ToolbarButton } from "../../../../../components/ui/ToolbarButton.js";
+
+export const ExportModeContext = createContext<
+  Pick<PptxExportResult, "mode" | "preservedSlides"> | undefined
+>(undefined);
+
+export function ExportModeLabel() {
+  const report = useContext(ExportModeContext);
+  if (!report) return null;
+  if (report.mode === "hybrid")
+    return <>混合回写，已无损保留 {report.preservedSlides?.length ?? 0} 页原生内容</>;
+  return <>全量重建</>;
+}
 
 interface ExportReportProps {
   editor: PptxEditorController;
@@ -104,7 +121,7 @@ export function ExportReport({ editor, warnings, anchorEl, onClose }: ExportRepo
       role="dialog"
       aria-label="导出保真度报告"
       style={{ top: pos.top, right: pos.right }}
-      className="fixed z-50 flex max-h-[70vh] w-80 flex-col rounded-lg border border-border bg-card bg-popover text-foreground shadow-lg"
+      className="fixed z-50 flex max-h-[70vh] w-80 flex-col rounded-lg border border-border bg-card text-foreground shadow-lg"
     >
       <div className="flex items-center justify-between border-b border-border px-3 py-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold">
@@ -117,6 +134,9 @@ export function ExportReport({ editor, warnings, anchorEl, onClose }: ExportRepo
           className="h-6 min-w-6 px-1"
           onClick={onClose}
         />
+      </div>
+      <div className="px-3 pt-2 text-xs text-secondary">
+        <ExportModeLabel />
       </div>
       <div className="overflow-y-auto p-2">
         {groups.map((group) => (

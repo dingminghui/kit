@@ -1,7 +1,13 @@
-import type { ShapeKind } from "@kit/pptx";
+import type { EditableChartType, ShapeKind } from "@kit/pptx";
 import {
   ArrowRight,
+  ChartArea,
+  ChartColumn,
+  ChartLine,
+  ChartPie,
+  ChartScatter,
   Circle,
+  Donut,
   ImagePlus,
   RectangleHorizontal,
   SquareRoundCorner,
@@ -9,7 +15,7 @@ import {
   Triangle,
   Type,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { ToolbarButton } from "../../../../../components/ui/ToolbarButton.js";
 import type { EditorProps } from "../Toolbar.js";
 
@@ -20,6 +26,60 @@ const shapes: readonly { kind: ShapeKind; label: string; icon: typeof Circle }[]
   { kind: "triangle", label: "插入三角形", icon: Triangle },
   { kind: "rightArrow", label: "插入右箭头", icon: ArrowRight },
 ];
+
+const charts: readonly { type: EditableChartType; label: string; icon: typeof Circle }[] = [
+  { type: "barChart", label: "柱状图", icon: ChartColumn },
+  { type: "lineChart", label: "折线图", icon: ChartLine },
+  { type: "pieChart", label: "饼图", icon: ChartPie },
+  { type: "doughnutChart", label: "环形图", icon: Donut },
+  { type: "areaChart", label: "面积图", icon: ChartArea },
+  { type: "scatterChart", label: "散点图", icon: ChartScatter },
+];
+
+function ChartPicker({ editor }: EditorProps) {
+  const id = useId();
+  const popup = useRef<HTMLDivElement>(null);
+  return (
+    <>
+      <ToolbarButton
+        label="插入图表"
+        icon={ChartColumn}
+        popoverTarget={id}
+        onClick={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          if (!popup.current) return;
+          popup.current.style.left =
+            Math.max(4, Math.min(rect.left, window.innerWidth - 196)) + "px";
+          popup.current.style.top =
+            Math.max(4, Math.min(rect.bottom + 4, window.innerHeight - 120)) + "px";
+        }}
+      />
+      <div
+        id={id}
+        ref={popup}
+        popover="auto"
+        aria-label="图表类型"
+        className="fixed inset-auto m-0 w-48 rounded-lg border border-border bg-card p-1.5 text-foreground shadow-lg"
+      >
+        <div className="grid grid-cols-2 gap-1">
+          {charts.map(({ type, label, icon }) => (
+            <ToolbarButton
+              key={type}
+              label={"插入" + label}
+              icon={icon}
+              onClick={() => {
+                popup.current?.hidePopover();
+                editor.insertChart(type, { name: label });
+              }}
+            >
+              {label}
+            </ToolbarButton>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
 
 function ImagePicker({ editor }: EditorProps) {
   const input = useRef<HTMLInputElement>(null);
@@ -90,6 +150,7 @@ export function InsertTools({ editor }: EditorProps) {
         icon={Table2}
         onClick={() => editor.insertTable(3, 3, { name: "表格" })}
       />
+      <ChartPicker editor={editor} />
       <ImagePicker editor={editor} />
     </div>
   );

@@ -1,5 +1,6 @@
 import { Lock, LockOpen } from "lucide-react";
 import { ToolbarButton } from "../../../../components/ui/ToolbarButton.js";
+import { ChartEditor } from "./ChartEditor.js";
 import { Opacity } from "./Opacity.js";
 import { TextFormat } from "./TextFormat.js";
 import type { EditorProps } from "./Toolbar.js";
@@ -54,11 +55,15 @@ function Geometry({ editor }: EditorProps) {
   );
 }
 export function Inspector({ editor }: EditorProps) {
+  const [item] = editor.selectedElements;
   return (
     <aside
       data-pptx-keep-text-edit=""
       className="w-64 shrink-0 divide-y divide-border overflow-y-auto border-l border-border bg-card"
     >
+      {editor.selectedElements.length === 1 && item.type === "chart" && (
+        <ChartEditor key={item.uid} chart={item} editor={editor} />
+      )}
       <section className="p-4">
         <h2 className="caption">文字格式</h2>
         <TextFormat editor={editor} />

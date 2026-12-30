@@ -1,11 +1,12 @@
-import type { AssetRegistry, PptxFitMode, PptxPresentation } from "@kit/pptx";
+import type { AssetRegistry, PptxExportResult, PptxFitMode, PptxPresentation } from "@kit/pptx";
 import { PptxEditorCanvas, usePptxDocument, usePptxEditor } from "@kit/pptx";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Maximize2, PanelLeft, PanelRight, PanelsTopLeft } from "lucide-react";
 import { useState } from "react";
-import { Heading, SamplePicker } from "../../components/Workbench.js";
 import { ToolbarButton } from "../../components/ui/ToolbarButton.js";
+import { Heading, SamplePicker } from "../../components/Workbench.js";
 import { ContextMenu, type ContextMenuState } from "./components/editor/ContextMenu.js";
+import { ExportModeContext, ExportModeLabel } from "./components/editor/export/ExportReport.js";
 import { Inspector } from "./components/editor/Inspector.js";
 import { Slides } from "./components/editor/Slides.js";
 import { ExportButton, Toolbar } from "./components/editor/Toolbar.js";
@@ -44,6 +45,7 @@ function EditorLoader({
       onFileChange={onFileChange}
       initialPresentation={doc.presentation}
       assets={doc.assets}
+      sourceBuffer={doc.buffer}
     />
   );
 }
@@ -53,14 +55,19 @@ function Editor({
   onFileChange,
   initialPresentation,
   assets,
+  sourceBuffer,
 }: {
   file: string;
   onFileChange: (next: string) => void;
   initialPresentation: PptxPresentation;
   assets: AssetRegistry;
+  sourceBuffer?: ArrayBuffer;
 }) {
   const [slideIndex, setSlideIndex] = useState(0);
+  const [report, setReport] = useState<Pick<PptxExportResult, "mode" | "preservedSlides">>();
   const editor = usePptxEditor({
+    sourceBuffer,
+    onExportSuccess: ({ mode, preservedSlides }) => setReport({ mode, preservedSlides }),
     initialPresentation,
     assets,
     fileName: file,
@@ -113,7 +120,12 @@ function Editor({
             aria-pressed={right}
             onClick={() => setRight(!right)}
           />
-          <ExportButton editor={editor} />
+          <ExportModeContext.Provider value={report}>
+            <span role="status" className="text-xs text-secondary">
+              <ExportModeLabel />
+            </span>
+            <ExportButton editor={editor} />
+          </ExportModeContext.Provider>
         </div>
       </Heading>
       <Toolbar editor={editor} />
