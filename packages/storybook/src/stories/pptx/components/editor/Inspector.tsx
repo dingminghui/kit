@@ -63,6 +63,15 @@ export function Inspector({ editor }: EditorProps) {
       {editor.selectedElements.length === 1 && item.type === "chart" && (
         <ChartEditor key={item.uid} chart={item} editor={editor} />
       )}
+      {editor.selectedElements.length === 1 && item.type === "math" && (
+        <section className="p-4">
+          <h2 className="caption">原生公式</h2>
+          <p className="text-xs text-secondary">
+            公式内容保持只读，支持调整位置与尺寸；
+            {item.rawOoxml ? "导出时将无损保留原生 OMML 公式。" : "导出时将回退为图片。"}
+          </p>
+        </section>
+      )}
       <section className="p-4">
         <h2 className="caption">文字格式</h2>
         <TextFormat editor={editor} />
