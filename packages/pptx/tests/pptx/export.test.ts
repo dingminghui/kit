@@ -104,12 +104,17 @@ test("真实文稿新增页、插入元素、修改富文本和背景，导出�
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   );
   assert.deepEqual(await result.blob.arrayBuffer(), result.buffer);
-  assert.ok(result.warnings.some((w) => w.slideNumber === 1 && w.message.includes("渐变")));
   const parsed = await parsePptx(result.buffer);
   t.after(() => releasePptxResources(parsed));
   assert.equal(parsed.slides.length, initial.slides.length + 1);
   assert.deepEqual(parsed.size, initial.size);
   assert.equal(parsed.slideTexts[0], initial.slideTexts[0]);
+  // 原文稿第 1 页渐变填充应通过 OOXML 后处理原生保留，不再退化为纯色。
+  assert.ok(
+    parsed.slides[0].elements.some(
+      (item) => (item.type === "shape" || item.type === "text") && item.fill?.type === "gradient",
+    ),
+  );
   const slide = parsed.slides.at(-1)!;
   assert.match(parsed.slideTexts.at(-1)!, /修改后的文本\n第二段/);
   assert.ok(slide.fill.type === "color" && slide.fill.value.toLowerCase() === "#aabbcc");

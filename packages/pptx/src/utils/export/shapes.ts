@@ -59,27 +59,36 @@ function getLowerKeyMap(shapes: typeof PptxGenJS.ShapeType) {
   return map;
 }
 
+export function findPresetShapeType(
+  shapes: typeof PptxGenJS.ShapeType,
+  rawName: string,
+): PptxGenJS.SHAPE_NAME | undefined {
+  const name = rawName.trim();
+  if (!name || name === "custGeom" || name === "custom") return;
+  if (Object.hasOwn(shapes, name)) return shapes[name as keyof typeof shapes];
+
+  const normalized = name.replace(/[_-\s]+/g, "").toLowerCase();
+  const alias = SHAPE_ALIASES[normalized];
+  if (alias && Object.hasOwn(shapes, alias)) return shapes[alias];
+
+  const lowerKey = getLowerKeyMap(shapes).get(normalized);
+  if (lowerKey) return shapes[lowerKey];
+}
+
+export function fallbackShapeType(
+  shapes: typeof PptxGenJS.ShapeType,
+  rawName: string,
+  warn: Warn,
+): PptxGenJS.SHAPE_NAME {
+  const label = rawName.trim() || "custom";
+  warn(`形状「${label}」暂不支持导出，已替换为矩形`, "shape-fallback", "lossy");
+  return shapes.rect;
+}
+
 export function resolveShapeType(
   shapes: typeof PptxGenJS.ShapeType,
   rawName: string,
   warn: Warn,
 ): PptxGenJS.SHAPE_NAME {
-  const name = rawName.trim();
-  if (name && name !== "custGeom" && name !== "custom") {
-    if (Object.hasOwn(shapes, name)) {
-      return shapes[name as keyof typeof shapes];
-    }
-    const normalized = name.replace(/[_-\s]+/g, "").toLowerCase();
-    const alias = SHAPE_ALIASES[normalized];
-    if (alias && Object.hasOwn(shapes, alias)) {
-      return shapes[alias];
-    }
-    const lowerKey = getLowerKeyMap(shapes).get(normalized);
-    if (lowerKey) {
-      return shapes[lowerKey];
-    }
-  }
-  const label = name || "custom";
-  warn(`形状「${label}」暂不支持导出，已替换为矩形`, "shape-fallback", "lossy");
-  return shapes.rect;
+  return findPresetShapeType(shapes, rawName) ?? fallbackShapeType(shapes, rawName, warn);
 }

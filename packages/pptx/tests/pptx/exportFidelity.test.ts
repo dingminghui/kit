@@ -1,16 +1,18 @@
+import JSZip from "jszip";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import PptxGenJS from "pptxgenjs";
 import type { Image, Shape, Table } from "pptxtojson";
 import type { PptxExportWarning, PptxPresentation } from "../../src/types.js";
 import { parseImageDimensions } from "../../src/utils/export/imageSize.js";
-import { resolveShapeType } from "../../src/utils/export/shapes.js";
+import { findPresetShapeType, resolveShapeType } from "../../src/utils/export/shapes.js";
 import {
   outline,
   resolveArrowType,
   resolveDashType,
   solidFill,
 } from "../../src/utils/export/styles.js";
+import { extractRoundRectRadiusIn, svgPathToShapePoints } from "../../src/utils/export/svgPath.js";
 import { exportPptx } from "../../src/utils/exportPptx.js";
 import { htmlToRuns } from "../../src/utils/htmlToRuns.js";
 import { blankSlide, createShape, createTextBox } from "../../src/utils/insert.js";
@@ -223,6 +225,154 @@ test("形状名称映射覆盖别名与大小写差异，未知/custGeom 退化�
   assert.match(warnings[1].message, /unknownPoly/);
 });
 
+test("预设形状查找保留别名，排除自定义和未知形状", () => {
+  const shapes = new PptxGenJS().ShapeType;
+  assert.equal(findPresetShapeType(shapes, " ROUND-RECTANGLE "), shapes.roundRect);
+  assert.equal(findPresetShapeType(shapes, "blockArc"), shapes.blockArc);
+  for (const name of ["", "custom", "custGeom", "CUST_GEOM", "unknownPoly"]) {
+    assert.equal(findPresetShapeType(shapes, name), undefined);
+  }
+});
+
+test("形状按路径与预设优先级导出，全部失败时只警告一次", async () => {
+  const doc = emptyDoc();
+  const path = "M0 0 L20 0 L0 10 Z";
+  const shape = createShape(SIZE, "rect", "#ffffff");
+  doc.slides[0].elements = [
+    ...["custom", "custGeom", "blockArc", "unknownPoly", "oval"].map((shapType) => ({
+      ...shape,
+      shapType,
+      path,
+    })),
+    { ...shape, shapType: "blockArc", path: "M0 0 L" },
+    { ...shape, shapType: "unknownPoly", path: "M0 0 L" },
+  ];
+  const { buffer, warnings } = await exportPptx(normalizePresentation(doc));
+  assert.deepEqual(
+    warnings.map((warning) => warning.code),
+    ["shape-fallback"],
+  );
+  assert.match(warnings[0].message, /unknownPoly/);
+  const zip = await JSZip.loadAsync(buffer);
+  const xml = await zip.file("ppt/slides/slide1.xml")!.async("string");
+  const geometries = [...xml.matchAll(/<a:(custGeom|prstGeom prst="([^"]+)")/g)];
+  assert.deepEqual(
+    geometries.map((match) => match[2] ?? match[1]),
+    ["custGeom", "custGeom", "custGeom", "custGeom", "ellipse", "blockArc", "rect"],
+  );
+});
+
+test("相对直线命令支持隐式连线、闭合复位与非零视口的独立缩放", () => {
+  const points = svgPathToShapePoints("m10 20 5 10 l5 10 h-5 v-10 z m10 0", 144, 72, {
+    x: 10,
+    y: 20,
+    width: 10,
+    height: 20,
+  });
+  assert.deepEqual(points, [
+    { x: 0, y: 0, moveTo: true },
+    { x: 1, y: 0.5 },
+    { x: 2, y: 1 },
+    { x: 1, y: 1 },
+    { x: 1, y: 0.5 },
+    { close: true },
+    { x: 2, y: 0, moveTo: true },
+  ]);
+});
+
+test("相对 c/s/q/t 与绝对 C/S/Q/T 的反射控制点一致", () => {
+  const relative = "m72 72 c72 0 72 72 144 72 s72 72 144 0 q72 -72 144 0 t144 0";
+  const absolute = "M72 72 C144 72 144 144 216 144 S288 216 360 144 Q432 72 504 144 T648 144";
+  for (const path of [relative, absolute]) {
+    assert.deepEqual(svgPathToShapePoints(path, 720, 720), [
+      { x: 1, y: 1, moveTo: true },
+      { x: 3, y: 2, curve: { type: "cubic", x1: 2, y1: 1, x2: 2, y2: 2 } },
+      { x: 5, y: 2, curve: { type: "cubic", x1: 4, y1: 2, x2: 4, y2: 3 } },
+      { x: 7, y: 2, curve: { type: "quadratic", x1: 6, y1: 1 } },
+      { x: 9, y: 2, curve: { type: "quadratic", x1: 8, y1: 3 } },
+    ]);
+  }
+});
+
+test("切换曲线类型或经过直线后不再反射旧控制点", () => {
+  const points = svgPathToShapePoints(
+    "M0 0 Q72 72 144 0 S216 72 288 0 T360 72 H432 V144 T504 0",
+    720,
+    720,
+  );
+  assert.deepEqual(points?.[2], {
+    x: 4,
+    y: 0,
+    curve: { type: "cubic", x1: 2, y1: 0, x2: 3, y2: 1 },
+  });
+  assert.deepEqual(points?.[3], { x: 5, y: 1, curve: { type: "quadratic", x1: 4, y1: 0 } });
+  assert.deepEqual(points?.at(-1), { x: 7, y: 0, curve: { type: "quadratic", x1: 6, y1: 2 } });
+});
+
+test("圆弧 A/a 沿指定方向采样，零半径退化为直线", () => {
+  const points = svgPathToShapePoints("M72 0 A72 72 0 0 1 216 0", 288, 144);
+  assert.deepEqual(points, svgPathToShapePoints("m72 0 a72 72 0 0 1 144 0", 288, 144));
+  assert.ok(points && points.length > 2);
+  const middle = points[Math.floor(points.length / 2)];
+  assert.ok("x" in middle && Math.abs(Number(middle.x) - 2) < 1e-9);
+  assert.equal(middle.y, -1);
+  const end = points.at(-1);
+  assert.ok(end && "x" in end && Math.abs(Number(end.y)) < 1e-9);
+  assert.equal(end.x, 3);
+  assert.deepEqual(svgPathToShapePoints("M0 0 a0 72 0 0 1 72 72", 72, 72)?.at(-1), { x: 1, y: 1 });
+});
+
+test("无效路径、非有限数值或参数残缺时整条路径返回 null", () => {
+  for (const path of [
+    "",
+    "M0 0",
+    "L0 0 L1 1",
+    "M0 0 LNaN 1",
+    "M0 0 L1 1 Infinity",
+    "M0 0 L1 1 1e999 2",
+    "M0 0 L1 1 X3 4",
+    "M0 0 L1 1 2",
+    "M0 0 A1 1 0 2 0 1 1",
+  ]) {
+    assert.equal(svgPathToShapePoints(path, 72, 72), null, path);
+  }
+  assert.equal(svgPathToShapePoints("M0 0 L1 1", NaN, 72), null);
+});
+
+test("圆角矩形按视口缩放半径并限制在短边的一半以内", () => {
+  const shape = {
+    ...createShape(SIZE, "rect", "#fff"),
+    shapType: "roundRect",
+    width: 144,
+    height: 72,
+    pathViewBox: { x: 0, y: 0, width: 72, height: 72 },
+    path: "M0 18 A12 18 0 0 1 12 0",
+  };
+  assert.equal(extractRoundRectRadiusIn(shape), 0.25);
+  assert.equal(extractRoundRectRadiusIn({ ...shape, path: "M0 0 a90,90 0 0 1 90 90" }), 0.5);
+  assert.equal(extractRoundRectRadiusIn({ ...shape, shapType: "rect" }), undefined);
+  assert.equal(extractRoundRectRadiusIn({ ...shape, path: "M0 0 L1 1" }), undefined);
+  assert.equal(extractRoundRectRadiusIn({ ...shape, path: "M0 0 A0 1 0 0 1 1 1" }), undefined);
+});
+
+test("图片填充在无文字和边框时直接保留阴影，叠加文字时只生成一次阴影", async () => {
+  const doc = emptyDoc();
+  const shape: Shape = {
+    ...createShape(SIZE, "rect", "#fff"),
+    fill: { type: "image", value: { blob: "", ref: "", base64: PNG_1X1, opacity: 1 } },
+    shadow: { h: 3, v: 4, blur: 5, color: "#123456" },
+  };
+  doc.slides[0].elements = [shape, { ...shape, content: "<p>文字</p>" }];
+  const { buffer } = await exportPptx(normalizePresentation(doc));
+  const zip = await JSZip.loadAsync(buffer);
+  const xml = await zip.file("ppt/slides/slide1.xml")!.async("string");
+  const pictures = xml.match(/<p:pic>[\s\S]*?<\/p:pic>/g) ?? [];
+  assert.equal(pictures.length, 2);
+  assert.match(pictures[0], /<a:outerShdw[^>]*><a:srgbClr val="123456"/);
+  assert.doesNotMatch(pictures[1], /<a:outerShdw/);
+  assert.equal(xml.match(/<a:outerShdw/g)?.length, 2);
+});
+
 test("线条 dashType、箭头类型与透明度映射正确", () => {
   assert.equal(resolveDashType("dashed", "5, 5, 1, 5"), "dashDot");
   assert.equal(resolveDashType("dashed", "10, 5"), "lgDash");
@@ -246,6 +396,7 @@ test("线条 dashType、箭头类型与透明度映射正确", () => {
     tailEnd: { type: "triangle" as const },
   };
   const line = outline(shape);
+  assert.ok(line);
   assert.equal(line.color, "FF0000");
   assert.equal(line.transparency, 50);
   assert.equal(line.width, 2);
@@ -254,7 +405,7 @@ test("线条 dashType、箭头类型与透明度映射正确", () => {
   assert.equal(line.endArrowType, "triangle");
 });
 
-test("渐变填充取中间 stop 颜色而非首色，并产出 gradient-simplified 警告", async (t) => {
+test("渐变填充通过 OOXML 后处理原生保留（含色标与透明度），不再退化为纯色", async (t) => {
   const warnings: Array<{ message: string; code: string; severity: string }> = [];
   const color = solidFill(
     {
@@ -281,19 +432,86 @@ test("渐变填充取中间 stop 颜色而非首色，并产出 gradient-simplif
     type: "gradient",
     value: {
       path: "line",
-      rot: 0,
+      rot: 45,
       colors: [
-        { pos: "0%", color: "#111111" },
+        { pos: "0%", color: "#11111100" },
         { pos: "50%", color: "#22aa88" },
         { pos: "100%", color: "#eeeeee" },
       ],
     },
   };
+  const gradShape: Shape = {
+    ...createShape(SIZE, "ellipse", "#ffffff"),
+    name: 'A & "B" <1>',
+    borderWidth: 2,
+    borderColor: "#abcdef",
+    fill: {
+      type: "gradient",
+      value: {
+        path: "line",
+        rot: 90,
+        colors: [
+          { pos: "0%", color: "#ff890000" },
+          { pos: "100%", color: "#ff8900" },
+        ],
+      },
+    },
+  };
+  doc.slides[0].elements = [gradShape];
   const exported = await exportPptx(normalizePresentation(doc));
+  assert.equal(exported.warnings.filter((w) => w.code === "gradient-simplified").length, 0);
+  const zip = await JSZip.loadAsync(exported.buffer);
+  const xml = await zip.file("ppt/slides/slide1.xml")!.async("string");
+  assert.match(xml, /<p:cNvPr\b[^>]* name="A &amp; &quot;B&quot; &lt;1&gt;"/);
+  assert.doesNotMatch(xml, /__kit_grad_/);
   const parsed = await parsePptx(exported.buffer);
   t.after(() => releasePptxResources(parsed));
-  assert.equal(parsed.slides[0].fill.type, "color");
-  assert.equal(parsed.slides[0].fill.value.toLowerCase(), "#22aa88");
+  assert.equal(parsed.slides[0].fill.type, "gradient");
+  assert.equal(parsed.slides[0].fill.value.colors.length, 3);
+  const parsedShape = parsed.slides[0].elements[0];
+  assert.equal(parsedShape.type, "shape");
+  assert.equal(parsedShape.borderColor.toLowerCase(), "#abcdef");
+  assert.equal(parsedShape.fill?.type, "gradient");
+  assert.equal(parsedShape.fill.value.colors.length, 2);
+});
+
+test("自定义 SVG 路径形状与形状图片填充均可无损导出并往返还原", async (t) => {
+  const doc = emptyDoc();
+  const customShape: Shape = {
+    ...createShape(SIZE, "rect", "#00b2a9"),
+    shapType: "custom",
+    left: 40,
+    top: 40,
+    width: 160,
+    height: 120,
+    path: "M 0,0 L 160,0 C 160,60 100,120 0,120 Z",
+    pathViewBox: { x: 0, y: 0, width: 160, height: 120 },
+    content: "<p>自定义图形</p>",
+  };
+  const imageFillShape: Shape = {
+    ...createShape(SIZE, "rect", "#ffffff"),
+    left: 220,
+    top: 40,
+    width: 200,
+    height: 120,
+    fill: { type: "image", value: { blob: "", ref: "", base64: PNG_1X1, opacity: 1 } },
+    content: "",
+  };
+  doc.slides[0].elements = [customShape, imageFillShape];
+  const exported = await exportPptx(normalizePresentation(doc));
+  assert.equal(
+    exported.warnings.filter(
+      (w) => w.code === "shape-fallback" || w.code === "shape-image-fill-skipped",
+    ).length,
+    0,
+  );
+  const parsed = await parsePptx(exported.buffer);
+  t.after(() => releasePptxResources(parsed));
+  const [outShape, outImg] = parsed.slides[0].elements;
+  assert.equal(outShape.type, "shape");
+  assert.equal(outShape.shapType, "custom");
+  assert.match(outShape.content, /自定义图形/);
+  assert.equal(outImg.type, "image");
 });
 
 test("组合拍平每页仅合并一条 group-flattened 警告，并为子元素保留组合名前缀", async (t) => {

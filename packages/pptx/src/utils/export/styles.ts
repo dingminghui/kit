@@ -109,9 +109,9 @@ export function resolveArrowType(type?: string): ArrowType | undefined {
   return ARROW_TYPE_MAP[normalized];
 }
 
-export function outline(item: TextElement): PptxGenJS.ShapeLineProps {
+export function outline(item: TextElement): PptxGenJS.ShapeLineProps | undefined {
   const color = normalizeColor(item.borderColor);
-  if (!color || color.transparency === 100 || !item.borderWidth) return { type: "none" };
+  if (!color || color.transparency === 100 || !item.borderWidth) return undefined;
   const line: PptxGenJS.ShapeLineProps = {
     color: color.color,
     transparency: color.transparency,
