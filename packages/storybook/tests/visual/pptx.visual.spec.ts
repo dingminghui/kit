@@ -65,6 +65,12 @@ const READONLY_CASES: ReadonlyCase[] = [
     slide: 12,
     snapshot: "readonly-nsclc-flip-p12.png",
   },
+  {
+    name: "pg-afc07cf74bab4635 后端大标题卡片页",
+    file: "pg-afc07cf74bab4635.pptx",
+    slide: 1,
+    snapshot: "readonly-pg-afc07-p1.png",
+  },
 ];
 
 test.describe("PPTX 只读预览视觉回归", () => {
@@ -152,4 +158,53 @@ test.describe("PPTX 编辑态内联排版一致性", () => {
       await expect(canvas).toHaveScreenshot(item.snapshot);
     });
   }
+
+  test("pg-afc07cf74bab4635 组合内大标题穿透编辑行距零跳动与字体映射去重", async ({ page }) => {
+    await page.goto(EDITOR_STORY_URL, { waitUntil: "domcontentloaded" });
+    await stabilizePage(page);
+
+    const slide = await openEditorSamplePage(page, "pg-afc07cf74bab4635.pptx", 1);
+
+    // 校验文档级 @font-face 引用计数去重（多页缩略图 + 主画布仅挂载 1 份 <style>）
+    await expect(page.locator("style[data-pptx-font-map]")).toHaveCount(1);
+
+    const titleParagraph = slide
+      .locator("[data-pptx-text] p")
+      .filter({ hasText: "偏头痛总挑最要紧的" })
+      .first();
+    await expect(titleParagraph).toBeVisible();
+    const readonlyBox = await titleParagraph.boundingBox();
+    expect(readonlyBox, "只读态大标题段落应具备有效边界").not.toBeNull();
+
+    // 使用 Meta/Ctrl + 双击一步穿透外层组合进入大标题内联编辑
+    const modifier = process.platform === "darwin" ? "Meta" : "Control";
+    await page.keyboard.down(modifier);
+    await page.mouse.dblclick(
+      readonlyBox!.x + readonlyBox!.width / 2,
+      readonlyBox!.y + readonlyBox!.height / 2,
+    );
+    await page.keyboard.up(modifier);
+
+    const inlineEditor = page.locator("[data-pptx-inline]");
+    await expect(inlineEditor).toBeVisible();
+    const editParagraph = inlineEditor.locator(".ProseMirror p").first();
+    await expect(editParagraph).toBeVisible();
+    await waitForFontsAndImages(slide);
+
+    const editBox = await editParagraph.boundingBox();
+    expect(editBox, "编辑态大标题段落应具备有效边界").not.toBeNull();
+    // 守护只读态与编辑态行高口径一致，防止 12px strut 撑高行框
+    expect(Math.abs(editBox!.height - readonlyBox!.height)).toBeLessThanOrEqual(4);
+
+    const canvas = page.locator("[data-pptx-editor-canvas]");
+    await expect(canvas).toHaveScreenshot("editor-inline-pg-afc07-p1.png");
+
+    // 退出编辑后切换关闭字体替身映射，校验 <style> 清理归零
+    await page.keyboard.press("Escape");
+    const fontToggle = page.getByRole("button", { name: "字体替身映射" });
+    await expect(fontToggle).toHaveAttribute("aria-pressed", "true");
+    await fontToggle.click();
+    await expect(fontToggle).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("style[data-pptx-font-map]")).toHaveCount(0);
+  });
 });

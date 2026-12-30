@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots",
+    "test:visual:ref": "node tests/visual/render-reference.mjs",
     "clean": "rm -rf storybook-static"
   },
   "dependencies": {
