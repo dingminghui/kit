@@ -21,8 +21,16 @@ type WithUid<T> = T extends { elements: (infer Child)[] }
       locked?: boolean;
       name?: string;
       role?: string;
+      rawOoxml?: string;
     }
-  : T & { uid: string; rotate?: number; locked?: boolean; name?: string; role?: string };
+  : T & {
+      uid: string;
+      rotate?: number;
+      locked?: boolean;
+      name?: string;
+      role?: string;
+      rawOoxml?: string;
+    };
 
 export type EditableElement = (
   | WithUid<Exclude<BaseElement, { type: "chart" }> | ChartElement>
@@ -30,7 +38,14 @@ export type EditableElement = (
       uid: string;
       elements: EditableElement[];
     })
-) & { isFlipH?: boolean; isFlipV?: boolean; locked?: boolean; name?: string; role?: string };
+) & {
+  isFlipH?: boolean;
+  isFlipV?: boolean;
+  locked?: boolean;
+  name?: string;
+  role?: string;
+  rawOoxml?: string;
+};
 export type EditableSlide = Omit<Slide, "elements" | "layoutElements"> & {
   slideId: string;
   sourceSlideNumber?: number;

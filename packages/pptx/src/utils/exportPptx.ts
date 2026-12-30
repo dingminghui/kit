@@ -275,6 +275,26 @@ async function addElements(ctx: Context, items: EditableElement[]): Promise<stri
         addChart(slide, item, box, warn, objectName);
         break;
       case "math": {
+        if (item.rawOoxml) {
+          // 优先透传原生 OMML XML 片段，用透明占位形状承接页内编号与分组包装。
+          slide.addShape(ctx.shapes.rect, {
+            ...box,
+            objectName,
+            fill: { type: "none" },
+            line: { color: "000000", transparency: 100 },
+          });
+          patch.rawOoxml = {
+            xml: item.rawOoxml,
+            left: item.left,
+            top: item.top,
+            width: item.width,
+            height: item.height,
+            rotate: item.rotate,
+            isFlipH: item.isFlipH,
+            isFlipV: item.isFlipV,
+          };
+          break;
+        }
         const loaded = await load(item.picBlob, item.picBase64);
         if (loaded) {
           slide.addImage({ ...box, data: loaded.data, objectName });

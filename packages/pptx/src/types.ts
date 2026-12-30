@@ -58,6 +58,8 @@ export interface PptxElementMeta {
   name?: string;
   locked?: boolean;
   role?: string;
+  /** 不可编辑原生对象（如 OMML 公式）的原始 OOXML 片段，导出时按最新几何坐标无损写回。 */
+  rawOoxml?: string;
 }
 
 // pptxtojson 的 Group 声明只允许一层，编辑器需要保留嵌套组合与锁定元信息。

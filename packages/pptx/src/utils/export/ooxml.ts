@@ -12,6 +12,17 @@ export const R = "http://schemas.openxmlformats.org/officeDocument/2006/relation
 const A = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const P14 = "http://schemas.microsoft.com/office/powerpoint/2010/main";
 
+export interface RawOoxmlPatch {
+  xml: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  rotate?: number;
+  isFlipH?: boolean;
+  isFlipV?: boolean;
+}
+
 export type ObjectPatch = {
   target: "object";
   markerName: string;
@@ -19,6 +30,7 @@ export type ObjectPatch = {
   gradient?: Gradient;
   mask?: string;
   media?: LoadedMedia;
+  rawOoxml?: RawOoxmlPatch;
 };
 export type SlidePatch = { slideNumber: number } & (
   | { target: "background"; gradient: Gradient }
@@ -207,6 +219,56 @@ function embedMedia(
   });
 }
 
+function replaceWithRawOoxml(
+  placeholder: Element,
+  raw: RawOoxmlPatch,
+  restoreName: string,
+): Element | null {
+  const doc = placeholder.ownerDocument;
+  const parent = placeholder.parentNode;
+  if (!doc || !parent) return null;
+
+  let source: Element;
+  try {
+    source = parseXml(raw.xml);
+  } catch {
+    return null;
+  }
+
+  const imported = doc.importNode(source, true) as Element;
+  const oldId = placeholder.getElementsByTagNameNS(P, "cNvPr")[0]?.getAttribute("id");
+  const cNvPr = imported.getElementsByTagNameNS(P, "cNvPr")[0];
+  if (cNvPr) {
+    if (oldId) cNvPr.setAttribute("id", oldId);
+    cNvPr.setAttribute("name", restoreName);
+  }
+
+  const spPr = child(imported, "p:spPr") ?? append(imported, "p:spPr");
+  let xfrm = child(spPr, "a:xfrm");
+  if (!xfrm) {
+    xfrm = append(spPr, "a:xfrm");
+    if (spPr.firstChild && spPr.firstChild !== xfrm) spPr.insertBefore(xfrm, spPr.firstChild);
+  }
+  const rot = Math.round(((((raw.rotate ?? 0) % 360) + 360) % 360) * 60000);
+  if (rot) xfrm.setAttribute("rot", String(rot));
+  else xfrm.removeAttribute("rot");
+  if (raw.isFlipH) xfrm.setAttribute("flipH", "1");
+  else xfrm.removeAttribute("flipH");
+  if (raw.isFlipV) xfrm.setAttribute("flipV", "1");
+  else xfrm.removeAttribute("flipV");
+
+  const emu = (points: number) => Math.round(points * 12700);
+  const off = child(xfrm, "a:off") ?? append(xfrm, "a:off");
+  off.setAttribute("x", String(emu(raw.left)));
+  off.setAttribute("y", String(emu(raw.top)));
+  const ext = child(xfrm, "a:ext") ?? append(xfrm, "a:ext");
+  ext.setAttribute("cx", String(Math.max(1, emu(raw.width))));
+  ext.setAttribute("cy", String(Math.max(1, emu(raw.height))));
+
+  parent.replaceChild(imported, placeholder);
+  return imported;
+}
+
 export async function applyOoxmlPatches(
   buffer: ArrayBuffer,
   patches: SlidePatch[],
@@ -248,7 +310,17 @@ export async function applyOoxmlPatches(
         wrapGroup(tree, patch, nodes, ++id);
         continue;
       }
-      for (const node of nodes.get(patch.markerName) ?? []) {
+      const targets = nodes.get(patch.markerName) ?? [];
+      const updatedTargets: Element[] = [];
+      for (const node of targets) {
+        if (patch.rawOoxml) {
+          const replaced = replaceWithRawOoxml(node, patch.rawOoxml, patch.restoreName);
+          if (replaced) {
+            updatedTargets.push(replaced);
+            continue;
+          }
+        }
+        updatedTargets.push(node);
         node.getElementsByTagNameNS(P, "cNvPr")[0].setAttribute("name", patch.restoreName);
         const props = child(node, "p:spPr");
         if (props && patch.gradient) replaceGradient(props, patch.gradient);
@@ -264,6 +336,7 @@ export async function applyOoxmlPatches(
           embedMedia(zip, rels, types, node, patch.media, ++mediaIndex);
         }
       }
+      if (updatedTargets.length) nodes.set(patch.markerName, updatedTargets);
     }
     // 空线条会让 PowerPoint 套用默认边框色。
     for (const line of Array.from(root.getElementsByTagNameNS(A, "ln"))) {

@@ -3,6 +3,7 @@ import { parse } from "pptxtojson/dist/index.js";
 import type { PptxPresentation } from "../types.js";
 import { collectPresentationFonts } from "./fonts.js";
 import { AssetRegistry } from "./normalize.js";
+import { attachPreservedNativeOoxml } from "./ooxmlPreserve.js";
 import { extractSlideText } from "./sanitize.js";
 import { validatePptx } from "./source.js";
 
@@ -13,6 +14,7 @@ export async function parsePptx(buffer: ArrayBuffer): Promise<PptxPresentation> 
     videoMode: "blob",
     audioMode: "blob",
   });
+  await attachPreservedNativeOoxml(buffer, slides);
   const presentation: PptxPresentation = {
     slides,
     themeColors,
