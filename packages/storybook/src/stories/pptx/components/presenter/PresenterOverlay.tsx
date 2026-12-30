@@ -1,4 +1,4 @@
-import type { PptxPresentation, PptxPresenterHandle } from "@kit/pptx";
+import type { PptxFontMap, PptxPresentation, PptxPresenterHandle } from "@kit/pptx";
 import { PptxPresenter } from "@kit/pptx";
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, StickyNote, X } from "lucide-react";
 import { useRef, useState } from "react";
@@ -16,7 +16,7 @@ export function PresenterOverlay({
   slide: number;
   onSlideChange: (slide: number) => void;
   onExit: () => void;
-  fontMap?: Record<string, string>;
+  fontMap?: PptxFontMap;
 }) {
   const presenterRef = useRef<PptxPresenterHandle>(null);
   const [fullscreen, setFullscreen] = useState(false);

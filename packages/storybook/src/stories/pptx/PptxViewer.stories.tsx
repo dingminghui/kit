@@ -1,5 +1,5 @@
 import type { PptxPresentation, PptxViewerHandle } from "@kit/pptx";
-import { PptxViewer } from "@kit/pptx";
+import { DEFAULT_PPTX_FONT_MAP, PptxViewer } from "@kit/pptx";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { PanelLeft, Play, Presentation, Type } from "lucide-react";
 import { useRef, useState } from "react";
@@ -8,7 +8,7 @@ import { DownloadButton, Heading, SamplePicker, useLoading } from "../../compone
 import { ToolbarButton } from "../../components/ui/ToolbarButton.js";
 import { SlideThumb } from "./components/SlideThumb.js";
 import { PresenterOverlay } from "./components/presenter/PresenterOverlay.js";
-import { DEMO_FONT_MAP, PPTX_SAMPLE_FILES } from "./components/presenter/constants.js";
+import { PPTX_SAMPLE_FILES } from "./components/presenter/constants.js";
 
 function PptxHost() {
   const [file, setFile] = useState(PPTX_SAMPLE_FILES[0]);
@@ -22,12 +22,12 @@ function Reader({ file, change }: { file: string; change: (name: string) => void
   const [single, setSingle] = useState(true);
   const [sidebar, setSidebar] = useState(true);
   const [presenting, setPresenting] = useState(false);
-  const [fontMapEnabled, setFontMapEnabled] = useState(false);
+  const [fontMapEnabled, setFontMapEnabled] = useState(true);
   const [missingFonts, setMissingFonts] = useState<string[]>([]);
   const search = useSearch(viewer);
   const loading = useLoading();
   const go = (p: number) => viewer.current?.goToSlide(p);
-  const fontMap = fontMapEnabled ? DEMO_FONT_MAP : undefined;
+  const fontMap = fontMapEnabled ? DEFAULT_PPTX_FONT_MAP : undefined;
 
   return (
     <main className="studio">

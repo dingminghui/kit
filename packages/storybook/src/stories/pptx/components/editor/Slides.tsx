@@ -1,9 +1,10 @@
+import type { PptxFontMap } from "@kit/pptx";
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react";
 import { ToolbarButton } from "../../../../components/ui/ToolbarButton.js";
 import { SlideThumb } from "../SlideThumb.js";
 import type { EditorProps } from "./Toolbar.js";
 
-export function Slides({ editor }: EditorProps) {
+export function Slides({ editor, fontMap }: EditorProps & { fontMap?: PptxFontMap }) {
   const i = editor.activeSlideIndex;
   return (
     <aside className="rail flex flex-col gap-3 px-2">
@@ -38,6 +39,7 @@ export function Slides({ editor }: EditorProps) {
             slide={slide}
             active={i === index}
             go={() => editor.setActiveSlide(index)}
+            fontMap={fontMap}
           />
         ))}
       </div>

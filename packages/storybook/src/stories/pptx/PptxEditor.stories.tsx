@@ -1,7 +1,7 @@
 import type { AssetRegistry, PptxFitMode, PptxPresentation, PptxSourceReport } from "@kit/pptx";
-import { PptxEditorCanvas, usePptxDocument, usePptxEditor } from "@kit/pptx";
+import { DEFAULT_PPTX_FONT_MAP, PptxEditorCanvas, usePptxDocument, usePptxEditor } from "@kit/pptx";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Maximize2, PanelLeft, PanelRight, PanelsTopLeft } from "lucide-react";
+import { Maximize2, PanelLeft, PanelRight, PanelsTopLeft, Type } from "lucide-react";
 import { useState } from "react";
 import { ToolbarButton } from "../../components/ui/ToolbarButton.js";
 import { Heading, SamplePicker } from "../../components/Workbench.js";
@@ -77,7 +77,10 @@ function Editor({
   );
   const [fitMode, setFitMode] = useState<PptxFitMode>("fit-page");
   const [scale, setScale] = useState<number | undefined>(undefined);
+  const [fontMapEnabled, setFontMapEnabled] = useState(true);
+  const [missingFonts, setMissingFonts] = useState<string[]>([]);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const fontMap = fontMapEnabled ? DEFAULT_PPTX_FONT_MAP : undefined;
   const slide = editor.activeSlide;
   const title = file === DECK_FINAL_FILE ? DECK_FINAL_TITLE : file;
   return (
@@ -106,6 +109,12 @@ function Editor({
         )}
         <div className="cluster ml-auto">
           <ToolbarButton
+            label="字体替身映射"
+            icon={Type}
+            aria-pressed={fontMapEnabled}
+            onClick={() => setFontMapEnabled((v) => !v)}
+          />
+          <ToolbarButton
             label="幻灯片列表"
             icon={PanelLeft}
             aria-pressed={left}
@@ -122,7 +131,7 @@ function Editor({
       </Heading>
       <Toolbar editor={editor} />
       <div className="flex min-h-0 flex-1">
-        {left && <Slides editor={editor} />}
+        {left && <Slides editor={editor} fontMap={fontMap} />}
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="stage m-5">
             <PptxEditorCanvas
@@ -130,6 +139,8 @@ function Editor({
               editor={editor}
               fitMode={fitMode}
               scale={scale}
+              fontMap={fontMap}
+              onMissingFonts={setMissingFonts}
               onScaleChange={(next) => {
                 setFitMode("custom");
                 setScale(next);
@@ -160,6 +171,14 @@ function Editor({
         </div>
         {right && <Inspector editor={editor} />}
       </div>
+      {missingFonts.length > 0 && (
+        <footer className="strip" role="status" aria-live="polite">
+          <span>
+            本机缺失字体（{missingFonts.length}）：{missingFonts.join("、")}
+            （预览使用默认回退，导出保留原字体名）
+          </span>
+        </footer>
+      )}
     </main>
   );
 }

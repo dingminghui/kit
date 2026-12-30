@@ -25,28 +25,48 @@ import { toHexColor } from "./color.js";
 export const TEXT_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 42, 48, 56, 64, 72];
 export const LINE_HEIGHTS = [1, 1.15, 1.2, 1.4, 1.5, 1.75, 2];
 export const LETTER_SPACINGS = [0, 0.5, 1, 2, 4, 6];
-export const PRESET_FONTS = [
-  "Microsoft YaHei",
-  "PingFang SC",
-  "SimHei",
-  "SimSun",
-  "KaiTi",
-  "Arial",
-  "Calibri",
-  "Times New Roman",
-  "Georgia",
-  "Courier New",
+export interface FontOption {
+  value: string;
+  label: string;
+}
+
+// 对齐后端 PPT-safe 预装字体白名单，避免写入单平台独占字体。
+export const PRESET_FONTS: readonly FontOption[] = [
+  { value: "Microsoft YaHei", label: "微软雅黑 (Microsoft YaHei)" },
+  { value: "SimHei", label: "黑体 (SimHei)" },
+  { value: "SimSun", label: "宋体 (SimSun)" },
+  { value: "FangSong", label: "仿宋 (FangSong)" },
+  { value: "KaiTi", label: "楷体 (KaiTi)" },
+  { value: "Arial", label: "Arial" },
+  { value: "Calibri", label: "Calibri" },
+  { value: "Segoe UI", label: "Segoe UI" },
+  { value: "Verdana", label: "Verdana" },
+  { value: "Trebuchet MS", label: "Trebuchet MS" },
+  { value: "Times New Roman", label: "Times New Roman" },
+  { value: "Georgia", label: "Georgia" },
+  { value: "Cambria", label: "Cambria" },
+  { value: "Palatino", label: "Palatino" },
+  { value: "Garamond", label: "Garamond" },
+  { value: "Consolas", label: "Consolas" },
+  { value: "Courier New", label: "Courier New" },
+  { value: "Impact", label: "Impact" },
+  { value: "Arial Black", label: "Arial Black" },
 ];
 
-export function buildFontOptions(usedFonts: string[], currentFont: string) {
-  const names = new Set<string>(PRESET_FONTS);
-  for (const font of usedFonts) {
-    const cleaned = font.replace(/^['"]|['"]$/g, "").trim();
-    if (cleaned) names.add(cleaned);
-  }
-  const current = currentFont.replace(/^['"]|['"]$/g, "").trim();
-  if (current) names.add(current);
-  return Array.from(names);
+export function buildFontOptions(usedFonts: string[], currentFont: string): FontOption[] {
+  const options: FontOption[] = [...PRESET_FONTS];
+  const seen = new Set(PRESET_FONTS.map((item) => item.value.toLowerCase()));
+  const appendExtra = (raw: string) => {
+    const cleaned = raw.replace(/^['"]|['"]$/g, "").trim();
+    if (!cleaned) return;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    options.push({ value: cleaned, label: cleaned });
+  };
+  for (const font of usedFonts) appendExtra(font);
+  appendExtra(currentFont);
+  return options;
 }
 
 function hasEditableTextSelection(editor: EditorProps["editor"]) {
@@ -89,8 +109,8 @@ export function TextTools({ editor }: EditorProps) {
       >
         <option value="">默认字体</option>
         {fonts.map((font) => (
-          <option key={font} value={font}>
-            {font}
+          <option key={font.value} value={font.value}>
+            {font.label}
           </option>
         ))}
       </select>

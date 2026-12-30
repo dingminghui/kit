@@ -9,13 +9,3 @@ export const PPTX_SAMPLE_FILES = [
   "charts-showcase.pptx",
   "theme-accent-color.pptx",
 ];
-
-export const DEMO_FONT_MAP: Record<string, string> = {
-  微软雅黑: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
-  "Microsoft YaHei": '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
-  宋体: '"Songti SC", "SimSun", serif',
-  SimSun: '"Songti SC", "SimSun", serif',
-  黑体: '"Heiti SC", "PingFang SC", "SimHei", sans-serif',
-  SimHei: '"Heiti SC", "PingFang SC", "SimHei", sans-serif',
-  Calibri: '"Helvetica Neue", "Arial", sans-serif',
-};

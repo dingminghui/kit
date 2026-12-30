@@ -1,4 +1,4 @@
-import type { PptxPresentation, PptxSlideData } from "@kit/pptx";
+import type { PptxFontMap, PptxPresentation, PptxSlideData } from "@kit/pptx";
 import { PptxSlide } from "@kit/pptx";
 import { useEffect, useRef, useState } from "react";
 
@@ -19,7 +19,7 @@ export function SlideThumb({
   active: boolean;
   go: () => void;
   visibleElementIds?: ReadonlySet<string>;
-  fontMap?: Record<string, string>;
+  fontMap?: PptxFontMap;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [inView, setInView] = useState(() => active || typeof IntersectionObserver === "undefined");

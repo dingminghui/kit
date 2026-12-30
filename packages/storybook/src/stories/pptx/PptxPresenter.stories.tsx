@@ -1,12 +1,12 @@
 import type { PptxPresentation, PptxPresenterHandle } from "@kit/pptx";
-import { PptxPresenter } from "@kit/pptx";
+import { DEFAULT_PPTX_FONT_MAP, PptxPresenter } from "@kit/pptx";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Maximize2, Minimize2, Play, StickyNote, Type } from "lucide-react";
 import { useRef, useState } from "react";
 import { Pager } from "../../components/Controls.js";
 import { ToolbarButton } from "../../components/ui/ToolbarButton.js";
 import { Heading, SamplePicker, useLoading } from "../../components/Workbench.js";
-import { DEMO_FONT_MAP, PPTX_SAMPLE_FILES } from "./components/presenter/constants.js";
+import { PPTX_SAMPLE_FILES } from "./components/presenter/constants.js";
 import { PresenterNotes } from "./components/presenter/PresenterNotes.js";
 
 function PresenterHost() {
@@ -20,7 +20,8 @@ function PresenterStage({ file, change }: { file: string; change: (name: string)
   const [page, setPage] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);
   const [showNotes, setShowNotes] = useState(true);
-  const [fontMapEnabled, setFontMapEnabled] = useState(false);
+  const [fontMapEnabled, setFontMapEnabled] = useState(true);
+  const [missingFonts, setMissingFonts] = useState<string[]>([]);
   const [exitNotice, setExitNotice] = useState(false);
   const loading = useLoading();
   const total = doc?.slides.length ?? 0;
@@ -65,7 +66,8 @@ function PresenterStage({ file, change }: { file: string; change: (name: string)
           }}
           onFullscreenChange={setFullscreen}
           onExit={() => setExitNotice(true)}
-          fontMap={fontMapEnabled ? DEMO_FONT_MAP : undefined}
+          fontMap={fontMapEnabled ? DEFAULT_PPTX_FONT_MAP : undefined}
+          onMissingFonts={setMissingFonts}
           onLoadSuccess={({ presentation }) => setDoc(presentation)}
           renderNotes={
             showNotes
@@ -76,9 +78,14 @@ function PresenterStage({ file, change }: { file: string; change: (name: string)
         />
         {loading.overlay}
       </div>
-      {exitNotice && (
-        <footer className="strip">
-          <span>已收到 onExit 回调（按 Esc 或退出全屏触发）</span>
+      {(exitNotice || missingFonts.length > 0) && (
+        <footer className="strip" role="status" aria-live="polite">
+          {exitNotice && <span>已收到 onExit 回调（按 Esc 或退出全屏触发）</span>}
+          {missingFonts.length > 0 && (
+            <span>
+              本机缺失字体（{missingFonts.length}）：{missingFonts.join("、")}
+            </span>
+          )}
         </footer>
       )}
     </main>

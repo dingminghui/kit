@@ -30,8 +30,8 @@ export function TextFormat({ editor }: EditorProps) {
         >
           <option value="">默认字体</option>
           {fonts.map((font) => (
-            <option key={font} value={font}>
-              {font}
+            <option key={font.value} value={font.value}>
+              {font.label}
             </option>
           ))}
         </select>
