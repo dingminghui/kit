@@ -276,13 +276,16 @@ async function addElements(ctx: Context, items: EditableElement[]): Promise<stri
         break;
       case "math": {
         if (item.rawOoxml) {
-          // 优先透传原生 OMML XML 片段，用透明占位形状承接页内编号与分组包装。
-          slide.addShape(ctx.shapes.rect, {
-            ...box,
-            objectName,
-            fill: { type: "none" },
-            line: { color: "000000", transparency: 100 },
-          });
+          // 让生成库为回退图片分配新关系，避免复用源文件的 rId。
+          const preview = await load(item.picBlob, item.picBase64);
+          if (preview) slide.addImage({ ...box, data: preview.data, objectName });
+          else
+            slide.addText(item.text || item.latex, {
+              ...box,
+              objectName,
+              align: "center",
+              margin: 0,
+            });
           patch.rawOoxml = {
             xml: item.rawOoxml,
             left: item.left,

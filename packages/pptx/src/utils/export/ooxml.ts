@@ -208,7 +208,7 @@ function embedMedia(
     return Id;
   }
   const nv = child(pic, "p:nvPicPr")!;
-  append(child(nv, "p:cNvPr")!, "a:hlinkClick", { "r:id": "", action: "ppaction://media" });
+  append(child(nv, "p:cNvPr")!, "a:hlinkClick", { action: "ppaction://media" });
   const props = child(nv, "p:nvPr")!;
   append(props, `a:${kind}File`, { "r:link": link(R + "/" + kind) });
   const extension = append(append(props, "p:extLst"), "p:ext", {
@@ -265,8 +265,33 @@ function replaceWithRawOoxml(
   ext.setAttribute("cx", String(Math.max(1, emu(raw.width))));
   ext.setAttribute("cy", String(Math.max(1, emu(raw.height))));
 
-  parent.replaceChild(imported, placeholder);
-  return imported;
+  // PowerPoint 在形状树层选择公式或回退内容，裸 p:sp 会被重新解析为普通形状。
+  const mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+  const wrapper = doc.createElementNS(mc, "mc:AlternateContent");
+  wrapper.setAttribute("xmlns:a14", "http://schemas.microsoft.com/office/drawing/2010/main");
+  parent.replaceChild(wrapper, placeholder);
+  append(wrapper, "mc:Choice", { Requires: "a14" }).appendChild(imported);
+  const fallback = append(wrapper, "mc:Fallback");
+  const picture = child(placeholder, "p:blipFill");
+  if (picture) {
+    const shape = append(fallback, "p:sp");
+    const nv = append(shape, "p:nvSpPr");
+    append(nv, "p:cNvPr", { id: oldId || "1", name: restoreName });
+    append(nv, "p:cNvSpPr");
+    append(nv, "p:nvPr");
+    const props = append(shape, "p:spPr");
+    props.appendChild(xfrm.cloneNode(true));
+    append(append(props, "a:prstGeom", { prst: "rect" }), "a:avLst");
+    const fill = append(props, "a:blipFill");
+    for (const node of Array.from(picture.children)) fill.appendChild(node);
+  } else {
+    placeholder.getElementsByTagNameNS(P, "cNvPr")[0].setAttribute("name", restoreName);
+    const original = child(placeholder, "p:spPr");
+    const position = original && child(original, "a:xfrm");
+    if (position) original.replaceChild(xfrm.cloneNode(true), position);
+    fallback.appendChild(placeholder);
+  }
+  return wrapper;
 }
 
 export async function applyOoxmlPatches(
@@ -363,6 +388,16 @@ export async function applyOoxmlPatches(
     zip.file(path, serialize(root));
     if (rels) zip.file(relPath, serialize(rels));
   }
-  if (types) zip.file("[Content_Types].xml", serialize(types));
+  if (zip.file("[Content_Types].xml")) {
+    types ??= await readXml(zip, "[Content_Types].xml");
+    // pptxgenjs 按页数声明母版，但多页可以共用同一份母版文件。
+    for (const entry of Array.from(types.children)) {
+      const part = entry.getAttribute("PartName");
+      if (part?.startsWith("/ppt/slideMasters/") && !zip.file(part.slice(1)))
+        types.removeChild(entry);
+    }
+
+    zip.file("[Content_Types].xml", serialize(types));
+  }
   return zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
 }

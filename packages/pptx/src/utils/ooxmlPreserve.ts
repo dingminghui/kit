@@ -77,12 +77,18 @@ function ensureNamespaces(node: Element) {
     ["xmlns:m", M_NS],
   ];
   for (const [attr, uri] of required) {
-    if (!node.getAttribute(attr)) node.setAttribute(attr, uri);
+    if (!node.getAttribute(attr)) node.setAttributeNS("http://www.w3.org/2000/xmlns/", attr, uri);
   }
 }
 
-function extractMathShapes(slideRoot: Element): { id: string; xml: string }[] {
-  const results: { id: string; xml: string }[] = [];
+interface MathShape {
+  id: string;
+  xml: string;
+  fallback: string;
+}
+
+function extractMathShapes(slideRoot: Element) {
+  const results: MathShape[] = [];
   const serializer = new XMLSerializer();
   for (const sp of Array.from(slideRoot.getElementsByTagNameNS(P_NS, "sp"))) {
     if (!containsOmml(sp)) continue;
@@ -91,7 +97,14 @@ function extractMathShapes(slideRoot: Element): { id: string; xml: string }[] {
     const clone = sp.cloneNode(true) as Element;
     stripDanglingFallbacks(clone);
     ensureNamespaces(clone);
-    results.push({ id, xml: serializer.serializeToString(clone) });
+    const choice = sp.parentNode as Element;
+    const alternate = choice.localName === "Choice" ? (choice.parentNode as Element) : null;
+    const fallback = alternate?.getElementsByTagNameNS(MC_NS, "Fallback")[0];
+    const text = Array.from(
+      fallback?.getElementsByTagNameNS(A_NS, "t") ?? [],
+      (run) => run.textContent,
+    ).join("");
+    results.push({ id, xml: serializer.serializeToString(clone), fallback: text });
   }
   return results;
 }
@@ -136,20 +149,18 @@ async function resolveSlidePaths(zip: JSZip): Promise<string[]> {
 
 function attachMathXmlToElements(
   elements: PptxElement[],
-  byId: Map<string, string>,
-  queue: string[],
+  byId: Map<string, MathShape>,
+  queue: MathShape[],
 ) {
   for (const item of elements) {
     if (item.type === "math") {
       const idKey = item.id ? String(item.id) : "";
-      const matched = idKey ? byId.get(idKey) : undefined;
+      const matched = byId.get(idKey) ?? queue[0];
       if (matched) {
-        item.rawOoxml = matched;
-        byId.delete(idKey);
-        const idx = queue.indexOf(matched);
-        if (idx >= 0) queue.splice(idx, 1);
-      } else if (queue.length > 0) {
-        item.rawOoxml = queue.shift();
+        item.rawOoxml = matched.xml;
+        if (!item.text && matched.fallback) item.text = matched.fallback;
+        byId.delete(matched.id);
+        queue.splice(queue.indexOf(matched), 1);
       }
     } else if (item.type === "group" || item.type === "diagram") {
       attachMathXmlToElements(item.elements, byId, queue);
@@ -182,11 +193,11 @@ export async function attachPreservedNativeOoxml(
     const extracted = extractMathShapes(root);
     if (!extracted.length) continue;
 
-    const byId = new Map<string, string>();
-    const queue: string[] = [];
+    const byId = new Map<string, MathShape>();
+    const queue: MathShape[] = [];
     for (const entry of extracted) {
-      if (entry.id && !byId.has(entry.id)) byId.set(entry.id, entry.xml);
-      queue.push(entry.xml);
+      if (entry.id && !byId.has(entry.id)) byId.set(entry.id, entry);
+      queue.push(entry);
     }
     attachMathXmlToElements(slide.elements, byId, queue);
   }
