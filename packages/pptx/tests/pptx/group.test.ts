@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { isMoveableDeepPenetrationTarget } from "../../src/hooks/usePptxCanvasGestures.js";
 import type { EditorCommand, Geometry, PptxElement, PptxPresentation } from "../../src/types.js";
 import { exportPptx } from "../../src/utils/exportPptx.js";
 import { center, resizeElement } from "../../src/utils/geometry.js";
@@ -373,4 +374,48 @@ test("透明大框内部让位于底层文字，边缘、填充和独立空壳�
     "solid",
   );
   assert.equal(hitTest([label, filled], { x: 40, y: 40 }, 1), filled);
+});
+
+test("isMoveableDeepPenetrationTarget 仅放行 .moveable-area 内部区并排除缩放旋转手柄", () => {
+  const originalElement = globalThis.Element;
+  class FakeElement {
+    constructor(private classes: Set<string>) {}
+    closest(selector: string) {
+      for (const token of selector.split(",")) {
+        const cls = token.trim().replace(/^\./, "");
+        if (this.classes.has(cls)) return this;
+      }
+      return null;
+    }
+  }
+  globalThis.Element = FakeElement as unknown as typeof Element;
+  try {
+    assert.equal(
+      isMoveableDeepPenetrationTarget(
+        new FakeElement(new Set(["moveable-area"])) as unknown as EventTarget,
+      ),
+      true,
+    );
+    assert.equal(
+      isMoveableDeepPenetrationTarget(
+        new FakeElement(new Set(["moveable-area", "moveable-control"])) as unknown as EventTarget,
+      ),
+      false,
+    );
+    assert.equal(
+      isMoveableDeepPenetrationTarget(
+        new FakeElement(new Set(["moveable-rotation-control"])) as unknown as EventTarget,
+      ),
+      false,
+    );
+    assert.equal(
+      isMoveableDeepPenetrationTarget(
+        new FakeElement(new Set(["moveable-line"])) as unknown as EventTarget,
+      ),
+      false,
+    );
+    assert.equal(isMoveableDeepPenetrationTarget(null), false);
+  } finally {
+    globalThis.Element = originalElement;
+  }
 });

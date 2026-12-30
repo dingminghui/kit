@@ -6,6 +6,14 @@ import { toLogicalDelta } from "../utils/geometry.js";
 import { doubleClickTarget, resolveHit } from "../utils/gestures.js";
 import { groupScope } from "../utils/group.js";
 
+const MOVEABLE_HANDLE_SELECTOR = ".moveable-control, .moveable-rotation-control, .moveable-line";
+
+export function isMoveableDeepPenetrationTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target.closest(MOVEABLE_HANDLE_SELECTOR)) return false;
+  return Boolean(target.closest(".moveable-area"));
+}
+
 export function usePptxCanvasGestures(
   props: PptxEditorCanvasProps,
   scale: number,
@@ -66,11 +74,30 @@ export function usePptxCanvasGestures(
   function focus() {
     viewport.current?.focus({ preventScroll: true });
   }
+  function isDeepModifier(event: Pick<MouseEvent, "altKey" | "ctrlKey" | "metaKey" | "shiftKey">) {
+    return event.altKey || ((event.metaKey || event.ctrlKey) && !event.shiftKey);
+  }
+  function handlePointerDownCapture(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || !overlay.current) return;
+    if (!isDeepModifier(event) || !isMoveableDeepPenetrationTarget(event.target)) return;
+    // 在捕获阶段拦截 Moveable 内部拖拽区的穿透点击，避免旧外层组合同时进入拖拽态。
+    const { scope, item } = hit(event, true);
+    if (!item) return;
+    event.stopPropagation();
+    focus();
+    selectElements([item.uid], scope.path);
+  }
+  function handleMouseDownCapture(event: MouseEvent<HTMLDivElement>) {
+    if (event.button !== 0 || !overlay.current) return;
+    if (!isDeepModifier(event) || !isMoveableDeepPenetrationTarget(event.target)) return;
+    // react-moveable 桌面端监听 mousedown，需同步拦截防止外层组合被误拖。
+    event.stopPropagation();
+  }
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || !overlay.current) return;
     if (event.target instanceof Element && event.target.closest(".moveable-control-box")) return;
     focus();
-    const deep = event.altKey || ((event.metaKey || event.ctrlKey) && !event.shiftKey);
+    const deep = isDeepModifier(event);
     const { scope, item } = hit(event, deep);
     const multi = event.shiftKey && scope.parent?.uid === editor.activeGroup?.uid;
     if (!item) {
@@ -150,6 +177,8 @@ export function usePptxCanvasGestures(
     previewTableTrack: editor.previewTableTrack,
     previewImageCrop: editor.previewImageCrop,
     finishImageCrop: editor.finishImageCrop,
+    handlePointerDownCapture,
+    handleMouseDownCapture,
     handlePointerDown,
     doubleClick,
     contextMenu,

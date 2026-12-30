@@ -42,6 +42,8 @@ export function PptxCanvasOverlay({
     editingCell,
     cropElementId,
     activeGroup,
+    handlePointerDownCapture,
+    handleMouseDownCapture,
     handlePointerDown,
     doubleClick,
   } = canvas;
@@ -118,6 +120,8 @@ export function PptxCanvasOverlay({
       data-pptx-overlay=""
       style={{ position: "absolute", inset: 0, touchAction: "none", userSelect: "none" }}
       onContextMenu={canvas.contextMenu}
+      onPointerDownCapture={handlePointerDownCapture}
+      onMouseDownCapture={handleMouseDownCapture}
       onPointerDown={handlePointerDown}
       onDoubleClick={doubleClick}
     >
