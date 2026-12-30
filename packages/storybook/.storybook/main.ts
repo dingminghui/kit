@@ -19,6 +19,7 @@ const config: StorybookConfig = {
           output: {
             manualChunks(id) {
               if (/\/node_modules\/(echarts|zrender)\//.test(id)) return "pptx-charts";
+              if (/\/node_modules\/katex\//.test(id)) return "pptx-math";
             },
           },
           onwarn(warning, warn) {

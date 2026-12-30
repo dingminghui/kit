@@ -3,6 +3,7 @@ import type { PptxElement as Element } from "../../types.js";
 import { safeLink } from "../../utils/sanitize.js";
 import { PptxChartElement } from "./PptxChartElement.js";
 import { PptxImageElement } from "./PptxImageElement.js";
+import { PptxMathElement } from "./PptxMathElement.js";
 import { PptxMediaElement } from "./PptxMediaElement.js";
 import { PptxShapeElement } from "./PptxShapeElement.js";
 import { PptxTableElement } from "./PptxTableElement.js";
@@ -79,6 +80,8 @@ function ElementContent({
     }
     case "chart":
       return <PptxChartElement element={element} themeColors={themeColors} />;
+    case "math":
+      return <PptxMathElement element={element} />;
     case "diagram":
       return (
         <PptxMediaElement element={element}>

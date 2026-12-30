@@ -65,14 +65,27 @@ export function highlightMatches(
     let cursor = 0;
     let first = 0;
     for (const block of slide.querySelectorAll<HTMLElement>("[data-pptx-text]")) {
-      const { text: content, leading, nodes } = readTextBlock(block);
-      const value = content || block.dataset.pptxText;
+      const source = block.dataset.pptxText;
+      const content = source ? undefined : readTextBlock(block);
+      const value = source || content?.text;
       if (!value) continue;
       const start = text.indexOf(value, cursor);
       if (start === -1) continue;
       cursor = start + value.length;
-      for (const { node, offset } of nodes) {
-        const position = start - leading + offset;
+      // 公式的排版节点顺序与原文不同，按原文定位并高亮整个公式。
+      if (!content) {
+        while (first < ranges.length && ranges[first].end <= start) first++;
+        if (first < ranges.length && ranges[first].start < cursor) {
+          for (let i = first; i < ranges.length && ranges[i].start < cursor; i++) {
+            ranges[i].marks.push(block);
+          }
+          block.dataset.pptxSearch = "";
+          restore.push(() => delete block.dataset.pptxSearch);
+        }
+        continue;
+      }
+      for (const { node, offset } of content.nodes) {
+        const position = start - content.leading + offset;
         while (first < ranges.length && ranges[first].end <= position) first++;
         if (first === ranges.length) break;
         if (node.length && ranges[first].start < position + node.length) {
