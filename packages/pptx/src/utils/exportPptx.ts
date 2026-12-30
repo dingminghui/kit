@@ -11,7 +11,6 @@ import type {
   TextElement,
 } from "../types.js";
 import { addChart, addTable } from "./export/data.js";
-import { exportHybrid } from "./export/hybrid.js";
 import type { LoadedImage } from "./export/media.js";
 import { imageLoader, loadMedia, mediaPoster } from "./export/media.js";
 import type { ObjectPatch, SlidePatch } from "./export/ooxml.js";
@@ -22,6 +21,7 @@ import { outline, pxToIn, shadowProps, solidFill, verticalAlign } from "./export
 import { extractRoundRectRadiusIn, svgPathToShapePoints } from "./export/svgPath.js";
 import { expandGroup } from "./group.js";
 import { htmlToRuns } from "./htmlToRuns.js";
+import { collectSourceWarnings } from "./inspect.js";
 import type { AssetRegistry } from "./normalize.js";
 import { extractPlainText } from "./sanitize.js";
 import { pptxBlob } from "./source.js";
@@ -377,7 +377,7 @@ async function rebuild(
   const rawBuffer = await pptx.write({ outputType: "arraybuffer" });
   if (!(rawBuffer instanceof ArrayBuffer)) throw new Error("生成的演示文稿格式无效");
   const buffer = await applyOoxmlPatches(rawBuffer, ooxmlPatches, slides.length);
-  return { mode: "rebuild", blob: pptxBlob(buffer), buffer, warnings };
+  return { blob: pptxBlob(buffer), buffer, warnings };
 }
 
 export async function exportPptx(
@@ -385,25 +385,20 @@ export async function exportPptx(
   assets?: AssetRegistry,
   options?: PptxExportOptions,
 ): Promise<PptxExportResult> {
-  if (options?.sourceBuffer && options.preservedSlideIds?.size) {
-    try {
-      const result = await exportHybrid(
-        presentation,
-        options.sourceBuffer,
-        options.preservedSlideIds,
-        (doc) => rebuild(doc, assets),
-      );
-      if (result) return result;
-    } catch {
-      const result = await rebuild(presentation, assets);
-      result.warnings.unshift({
-        slideNumber: 1,
-        severity: "info",
-        code: "hybrid-fallback",
-        message: "原文件无法安全回写，已全量重建。",
-      });
-      return result;
-    }
+  const result = await rebuild(presentation, assets);
+  const sourceWarnings = collectSourceWarnings(presentation.slides, options?.sourceReport);
+  if (!sourceWarnings.length) return result;
+
+  const seen = new Set(
+    result.warnings.map((w) => `${w.slideNumber}:${w.code ?? ""}:${w.elementId ?? ""}`),
+  );
+  const merged = [...result.warnings];
+  for (const warning of sourceWarnings) {
+    const key = `${warning.slideNumber}:${warning.code ?? ""}:${warning.elementId ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(warning);
   }
-  return rebuild(presentation, assets);
+  merged.sort((a, b) => a.slideNumber - b.slideNumber);
+  return { ...result, warnings: merged };
 }

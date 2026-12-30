@@ -3,9 +3,11 @@ import type { BaseElement, Element, Fill, Group, Slide } from "pptxtojson";
 import type {
   PptxElement,
   PptxExportResult,
+  PptxExportWarning,
   PptxPresentation,
   PptxSize,
   PptxSlideData,
+  PptxSourceReport,
 } from "../types.js";
 import type { ChartElement, ChartPatch } from "../utils/chartEdit.js";
 import type { AssetRegistry } from "../utils/normalize.js";
@@ -31,6 +33,7 @@ export type EditableElement = (
 ) & { isFlipH?: boolean; isFlipV?: boolean; locked?: boolean; name?: string; role?: string };
 export type EditableSlide = Omit<Slide, "elements" | "layoutElements"> & {
   slideId: string;
+  sourceSlideNumber?: number;
   layoutElements: EditableElement[];
   elements: EditableElement[];
 };
@@ -193,8 +196,8 @@ export interface UsePptxEditorOptions {
   initialPresentation?: PptxPresentation;
   presentation?: PptxPresentation;
   assets?: AssetRegistry;
-  /** 原始 .pptx 二进制底本，提供时导出将启用未修改页无损保留的混合回写模式。 */
-  sourceBuffer?: ArrayBuffer;
+  /** 原始 .pptx 的特性检测报告，用于在全量导出前后明确提示将被丢弃或扁平化的特性。 */
+  sourceReport?: PptxSourceReport;
   /** 编辑器中的所有页索引均从 0 开始。 */
   defaultSlideIndex?: number;
   slideIndex?: number;
@@ -227,6 +230,7 @@ export interface PptxEditorState extends PptxHistoryInfo {
   isDirty: boolean;
   isPreviewing: boolean;
   isExporting: boolean;
+  pendingExportWarnings: PptxExportWarning[];
   selectedIds: string[];
   selectedElements: EditableElement[];
   activeGroupPath: string[];

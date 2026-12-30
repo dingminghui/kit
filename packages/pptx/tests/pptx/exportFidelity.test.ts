@@ -773,7 +773,7 @@ test("所有 warning 均包含 code 与 severity，并按 (slideNumber, code, el
   assert.ok(warnings.some((w) => w.code === "math-rasterized" && w.severity === "info"));
 });
 
-test("气泡图保留坐标与大小，柱线组合图保留分组，混合回写迁移工作簿", async (t) => {
+test("气泡图保留坐标与大小，柱线组合图保留分组，多页全量重建独立生成工作簿", async (t) => {
   const doc = emptyDoc();
   const base = {
     type: "chart" as const,
@@ -823,11 +823,7 @@ test("气泡图保留坐标与大小，柱线组合图保留分组，混合回�
   assert.deepEqual(source.warnings, []);
   doc.slides.push({ ...doc.slides[0] });
   const input = normalizePresentation(doc);
-  const result = await exportPptx(input, undefined, {
-    sourceBuffer: source.buffer,
-    preservedSlideIds: new Set([input.slides[0].slideId]),
-  });
-  assert.equal(result.mode, "hybrid");
+  const result = await exportPptx(input);
   assert.deepEqual(result.warnings, []);
   const zip = await JSZip.loadAsync(result.buffer);
   assert.equal(zip.file(/^ppt\/embeddings\/.*\.xlsx$/).length, 4);

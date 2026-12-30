@@ -1,5 +1,11 @@
 import { useCallback, useLayoutEffect, useState } from "react";
-import type { PptxDocumentOptions, PptxPresentation, PptxStatus } from "../types.js";
+import type {
+  PptxDocumentOptions,
+  PptxPresentation,
+  PptxSourceReport,
+  PptxStatus,
+} from "../types.js";
+import { inspectPptxFeatures } from "../utils/inspect.js";
 import { AssetRegistry } from "../utils/normalize.js";
 import { parsePptx, releasePptxResources } from "../utils/parse.js";
 import { readPptxSource } from "../utils/source.js";
@@ -8,6 +14,7 @@ import { useLatest } from "./useLatest.js";
 export interface PptxDocumentState {
   assets?: AssetRegistry;
   buffer?: ArrayBuffer;
+  sourceReport?: PptxSourceReport;
   presentation?: PptxPresentation;
   error?: Error;
   progress?: number;
@@ -32,8 +39,12 @@ export function usePptxDocument(options: PptxDocumentOptions) {
       callbacks.current.onStatusChange?.(next.status);
       if (next.progress !== undefined) callbacks.current.onLoadProgress?.(next.progress);
     }
-    function success(presentation: PptxPresentation, buffer?: ArrayBuffer) {
-      update({ status: "ready", presentation, buffer, assets, progress: 1 });
+    function success(
+      presentation: PptxPresentation,
+      buffer?: ArrayBuffer,
+      sourceReport?: PptxSourceReport,
+    ) {
+      update({ status: "ready", presentation, buffer, sourceReport, assets, progress: 1 });
       callbacks.current.onLoadSuccess?.({ numSlides: presentation.slides.length, presentation });
     }
     async function load() {
@@ -42,6 +53,7 @@ export function usePptxDocument(options: PptxDocumentOptions) {
       update({ status: "loading", progress: 0 });
       let presentation: PptxPresentation;
       let buffer: ArrayBuffer;
+      let sourceReport: PptxSourceReport;
       try {
         buffer = await readPptxSource(
           source,
@@ -57,7 +69,10 @@ export function usePptxDocument(options: PptxDocumentOptions) {
           },
         );
         if (signal.aborted) return;
-        presentation = await parsePptx(buffer);
+        [presentation, sourceReport] = await Promise.all([
+          parsePptx(buffer),
+          inspectPptxFeatures(buffer),
+        ]);
         if (signal.aborted) {
           releasePptxResources(presentation);
           return;
@@ -71,7 +86,7 @@ export function usePptxDocument(options: PptxDocumentOptions) {
         callbacks.current.onLoadError?.(error);
         return;
       }
-      success(presentation, buffer);
+      success(presentation, buffer, sourceReport);
     }
     void load();
     return () => {

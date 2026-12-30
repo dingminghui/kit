@@ -26,14 +26,29 @@ export interface PptxExportWarning {
   severity?: PptxExportWarningSeverity;
 }
 
+export type PptxSourceFeatureCode =
+  | "transition-dropped"
+  | "animation-dropped"
+  | "narration-dropped"
+  | "chartex-dropped"
+  | "smartart-flattened"
+  | "layout-flattened";
+
+export interface PptxSourceFeature {
+  code: PptxSourceFeatureCode;
+  severity: PptxExportWarningSeverity;
+  message: string;
+}
+
+export interface PptxSourceReport {
+  slides: Record<number, PptxSourceFeature[]>;
+}
+
 export interface PptxExportOptions {
-  sourceBuffer?: ArrayBuffer;
-  preservedSlideIds?: ReadonlySet<string>;
+  sourceReport?: PptxSourceReport;
 }
 
 export interface PptxExportResult {
-  mode?: "hybrid" | "rebuild";
-  preservedSlides?: number[];
   blob: Blob;
   buffer: ArrayBuffer;
   warnings: PptxExportWarning[];
