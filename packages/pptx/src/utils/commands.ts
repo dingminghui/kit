@@ -42,12 +42,14 @@ function patch(item: EditableElement, changes: Partial<EditableElement>): Editab
   if (Object.entries(changes).every(([key, value]) => Reflect.get(item, key) === value))
     return item;
   const next = { ...item, ...changes } as EditableElement;
-  if (
-    (next.type === "group" || next.type === "diagram") &&
-    (item.width !== next.width || item.height !== next.height)
-  ) {
-    const sx = item.width ? next.width / item.width : 1;
-    const sy = item.height ? next.height / item.height : 1;
+  if (item.width === next.width && item.height === next.height) return next;
+  const sx = item.width ? next.width / item.width : 1;
+  const sy = item.height ? next.height / item.height : 1;
+  if (next.type === "table") {
+    if (sx !== 1) next.colWidths = next.colWidths.map((width) => width * sx);
+    if (sy !== 1) next.rowHeights = next.rowHeights.map((height) => height * sy);
+  }
+  if (next.type === "group" || next.type === "diagram") {
     return {
       ...next,
       elements: next.elements.map((child) =>

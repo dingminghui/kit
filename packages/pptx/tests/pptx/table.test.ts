@@ -118,3 +118,52 @@ test("表格编辑器命令支持撤销重做与导出往返", async () => {
     runtime.dispose();
   }
 });
+
+test("表格外框连续缩放按初始行高列宽同比更新，单轴缩放和撤销不影响另一轴", () => {
+  const runtime = createEditorRuntime({ initialPresentation: createDeck() });
+  try {
+    const { insertTable, resizeTableTrack, previewGeometry, commitTransform, undo, redo } =
+      runtime.commands;
+    insertTable(2, 3);
+    const read = () => {
+      const table = runtime.read().activeSlide?.elements[0];
+      assert.ok(table?.type === "table");
+      return table;
+    };
+    const uid = read().uid;
+    resizeTableTrack(uid, "col", 0, 121);
+    resizeTableTrack(uid, "row", 1, 77);
+    const initial = read();
+    previewGeometry([{ uid, width: initial.width * 2 }]);
+    assert.deepEqual(
+      read().colWidths,
+      initial.colWidths.map((w) => w * 2),
+    );
+    assert.deepEqual(read().rowHeights, initial.rowHeights);
+    previewGeometry([{ uid, width: initial.width / 2, height: initial.height * 2 }]);
+    commitTransform();
+    const scaled = read();
+    assert.deepEqual(
+      scaled.colWidths,
+      initial.colWidths.map((w) => w / 2),
+    );
+    assert.deepEqual(
+      scaled.rowHeights,
+      initial.rowHeights.map((h) => h * 2),
+    );
+    assert.equal(
+      scaled.colWidths.reduce((a, b) => a + b, 0),
+      scaled.width,
+    );
+    assert.equal(
+      scaled.rowHeights.reduce((a, b) => a + b, 0),
+      scaled.height,
+    );
+    undo();
+    assert.deepEqual(read(), initial);
+    redo();
+    assert.deepEqual(read(), scaled);
+  } finally {
+    runtime.dispose();
+  }
+});

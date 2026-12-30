@@ -1,79 +1,103 @@
 import type { Image } from "pptxtojson";
-import type { PointerEvent } from "react";
-import { useEffect } from "react";
-import type { ImageCropRect } from "../../../types.js";
+import type { KeyboardEvent, PointerEvent } from "react";
+import { useEffect, useRef } from "react";
+import type { ImageCropUpdate, Point, ResizeHandle } from "../../../types.js";
 import { imageSource } from "../../../utils/fill.js";
-import { clamp } from "../../../utils/source.js";
+import { rotateVector, toLogicalDelta } from "../../../utils/geometry.js";
+import {
+  getFullImageFrame,
+  panImageInCrop,
+  resizeImageCrop,
+  visualCrop,
+} from "../../../utils/imageCrop.js";
 
 interface ImageCropperProps {
-  image: Image & { uid: string };
+  image: Image & { uid: string; isFlipH?: boolean; isFlipV?: boolean };
   scale: number;
-  onPreview: (uid: string, rect: ImageCropRect) => void;
+  onPreview: (uid: string, update: ImageCropUpdate) => void;
   onFinish: (commit: boolean) => void;
 }
 
-type Edge = "l" | "r" | "t" | "b";
+const handles: [ResizeHandle, string, number, number, number][] = [
+  ["n", "顶部", 50, 0, 0],
+  ["e", "右侧", 100, 50, 90],
+  ["s", "底部", 50, 100, 180],
+  ["w", "左侧", 0, 50, 270],
+  ["nw", "左上", 0, 0, 0],
+  ["ne", "右上", 100, 0, 90],
+  ["se", "右下", 100, 100, 180],
+  ["sw", "左下", 0, 100, 270],
+];
 
-const MIN_VISIBLE = 5;
+const arrows: Record<string, Point> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+};
 
 export function PptxImageCropper({ image, scale, onPreview, onFinish }: ImageCropperProps) {
   const src = imageSource(image.blob, image.base64);
-  const rect: ImageCropRect = {
-    l: image.rect?.l ?? 0,
-    t: image.rect?.t ?? 0,
-    r: image.rect?.r ?? 0,
-    b: image.rect?.b ?? 0,
-  };
+  const drag = useRef<{
+    id: number;
+    start: Point;
+    initial: ImageCropperProps["image"];
+    handle?: ResizeHandle;
+  } | null>(null);
 
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        onFinish(true);
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        onFinish(false);
-      }
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onFinish(event.key === "Enter");
     }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [onFinish]);
 
   if (!src) return null;
+  const frame = getFullImageFrame(image);
+  const { l, t, r, b } = visualCrop(image);
+  const flip = `scale(${image.isFlipH ? -1 : 1}, ${image.isFlipV ? -1 : 1})`;
+  const marker = Math.min(24, Math.max(8, (Math.min(image.width, image.height) * scale) / 3));
 
-  const visibleW = Math.max(MIN_VISIBLE, 100 - rect.l - rect.r);
-  const visibleH = Math.max(MIN_VISIBLE, 100 - rect.t - rect.b);
+  function start(event: PointerEvent<HTMLElement>, handle?: ResizeHandle) {
+    event.stopPropagation();
+    if (event.button !== 0 || drag.current) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      id: event.pointerId,
+      start: { x: event.clientX, y: event.clientY },
+      initial: image,
+      handle,
+    };
+  }
 
-  function startEdgeDrag(event: PointerEvent<HTMLDivElement>, edge: Edge) {
-    if (event.button !== 0) return;
+  function move(event: PointerEvent) {
+    const active = drag.current;
+    if (!active || active.id !== event.pointerId) return;
+    const delta = toLogicalDelta(
+      { x: event.clientX - active.start.x, y: event.clientY - active.start.y },
+      scale,
+    );
+    const next = active.handle
+      ? resizeImageCrop(active.initial, active.handle, delta)
+      : panImageInCrop(active.initial, delta);
+    onPreview(image.uid, next);
+  }
+
+  function nudge(event: KeyboardEvent, handle?: ResizeHandle) {
+    const direction = arrows[event.key];
+    if (!direction) return;
     event.preventDefault();
     event.stopPropagation();
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const initial = { ...rect };
-    const boxW = Math.max(1, image.width * scale);
-    const boxH = Math.max(1, image.height * scale);
-
-    function onMove(moveEvent: globalThis.PointerEvent) {
-      const dxPct = ((moveEvent.clientX - startX) / boxW) * 100;
-      const dyPct = ((moveEvent.clientY - startY) / boxH) * 100;
-      const next = { ...initial };
-      if (edge === "l") next.l = clamp(initial.l + dxPct, 0, 100 - initial.r - MIN_VISIBLE);
-      if (edge === "r") next.r = clamp(initial.r - dxPct, 0, 100 - initial.l - MIN_VISIBLE);
-      if (edge === "t") next.t = clamp(initial.t + dyPct, 0, 100 - initial.b - MIN_VISIBLE);
-      if (edge === "b") next.b = clamp(initial.b - dyPct, 0, 100 - initial.t - MIN_VISIBLE);
-      onPreview(image.uid, next);
-    }
-
-    function onUp() {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-    }
-
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
+    const delta = rotateVector(direction, image.rotate ?? 0);
+    onPreview(
+      image.uid,
+      handle ? resizeImageCrop(image, handle, delta) : panImageInCrop(image, delta),
+    );
   }
 
   return (
@@ -81,14 +105,18 @@ export function PptxImageCropper({ image, scale, onPreview, onFinish }: ImageCro
       data-pptx-image-cropper={image.uid}
       style={{
         position: "absolute",
-        left: image.left * scale,
-        top: image.top * scale,
-        width: image.width * scale,
-        height: image.height * scale,
+        left: frame.left * scale,
+        top: frame.top * scale,
+        width: frame.width * scale,
+        height: frame.height * scale,
         transform: `rotate(${image.rotate ?? 0}deg)`,
+        pointerEvents: "none",
         zIndex: 18,
       }}
-      onPointerDown={(event) => event.stopPropagation()}
+      onPointerMove={move}
+      onLostPointerCapture={(event) => {
+        if (event.pointerId === drag.current?.id) drag.current = null;
+      }}
       onDoubleClick={(event) => {
         event.stopPropagation();
         onFinish(true);
@@ -96,93 +124,82 @@ export function PptxImageCropper({ image, scale, onPreview, onFinish }: ImageCro
     >
       <img
         alt=""
-        aria-hidden="true"
         draggable={false}
         src={src}
         style={{
           position: "absolute",
-          pointerEvents: "none",
+          inset: 0,
+          width: "100%",
+          height: "100%",
           maxWidth: "none",
           opacity: 0.35,
-          left: `${(-100 * rect.l) / visibleW}%`,
-          top: `${(-100 * rect.t) / visibleH}%`,
-          width: `${10000 / visibleW}%`,
-          height: `${10000 / visibleH}%`,
+          transform: flip,
         }}
       />
+      <div style={{ position: "absolute", inset: 0, clipPath: `inset(${t}% ${r}% ${b}% ${l}%)` }}>
+        <img
+          alt=""
+          draggable={false}
+          src={src}
+          style={{ width: "100%", height: "100%", maxWidth: "none", transform: flip }}
+        />
+      </div>
       <div
+        role="group"
+        aria-label="拖动或使用方向键平移图片"
+        tabIndex={0}
         style={{
           position: "absolute",
-          inset: 0,
-          border: "2px solid #2563eb",
-          boxSizing: "border-box",
-          pointerEvents: "none",
+          left: `${l}%`,
+          top: `${t}%`,
+          width: `${frame.visibleW}%`,
+          height: `${frame.visibleH}%`,
+          boxShadow: "inset 0 0 0 1px white, 0 0 0 1px black",
+          cursor: "move",
+          pointerEvents: "auto",
+          touchAction: "none",
         }}
-      />
-      <div
-        role="slider"
-        aria-label="左侧裁切手柄"
-        aria-valuenow={Math.round(rect.l)}
-        style={{
-          position: "absolute",
-          left: -4,
-          top: "25%",
-          width: 8,
-          height: "50%",
-          backgroundColor: "#2563eb",
-          borderRadius: 4,
-          cursor: "ew-resize",
-        }}
-        onPointerDown={(event) => startEdgeDrag(event, "l")}
-      />
-      <div
-        role="slider"
-        aria-label="右侧裁切手柄"
-        aria-valuenow={Math.round(rect.r)}
-        style={{
-          position: "absolute",
-          right: -4,
-          top: "25%",
-          width: 8,
-          height: "50%",
-          backgroundColor: "#2563eb",
-          borderRadius: 4,
-          cursor: "ew-resize",
-        }}
-        onPointerDown={(event) => startEdgeDrag(event, "r")}
-      />
-      <div
-        role="slider"
-        aria-label="顶部裁切手柄"
-        aria-valuenow={Math.round(rect.t)}
-        style={{
-          position: "absolute",
-          top: -4,
-          left: "25%",
-          height: 8,
-          width: "50%",
-          backgroundColor: "#2563eb",
-          borderRadius: 4,
-          cursor: "ns-resize",
-        }}
-        onPointerDown={(event) => startEdgeDrag(event, "t")}
-      />
-      <div
-        role="slider"
-        aria-label="底部裁切手柄"
-        aria-valuenow={Math.round(rect.b)}
-        style={{
-          position: "absolute",
-          bottom: -4,
-          left: "25%",
-          height: 8,
-          width: "50%",
-          backgroundColor: "#2563eb",
-          borderRadius: 4,
-          cursor: "ns-resize",
-        }}
-        onPointerDown={(event) => startEdgeDrag(event, "b")}
-      />
+        onPointerDown={(event) => start(event)}
+        onKeyDown={(event) => nudge(event)}
+      >
+        {handles.map(([handle, label, x, y, angle]) => (
+          <button
+            type="button"
+            key={handle}
+            aria-label={label + "裁切手柄"}
+            data-crop-handle={handle}
+            style={{
+              position: "absolute",
+              left: `${x}%`,
+              top: `${y}%`,
+              transform: "translate(-50%, -50%)",
+              width: marker,
+              height: marker,
+              border: 0,
+              padding: 0,
+              background: "transparent",
+              cursor: handle + "-resize",
+              touchAction: "none",
+            }}
+            onPointerDown={(event) => start(event, handle)}
+            onKeyDown={(event) => nudge(event, handle)}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="-12 -12 24 24"
+              style={{ display: "block", overflow: "visible", transform: `rotate(${angle}deg)` }}
+            >
+              <path
+                d={handle.length === 1 ? "M-10 0H10" : "M0 11V0H11"}
+                fill="none"
+                stroke="black"
+                strokeWidth="4"
+                style={{ filter: "drop-shadow(0 0 1px white)" }}
+              />
+            </svg>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

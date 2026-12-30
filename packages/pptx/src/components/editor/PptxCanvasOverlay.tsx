@@ -27,6 +27,7 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
     overlay,
     size,
     scopeItems,
+    transformSnapshot,
     selected,
     selectedIds,
     editingElementId,
@@ -55,23 +56,34 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
     };
   }, []);
 
-  useLayoutEffect(() => {
-    setContainerEl(overlay.current);
-    const nextTargets = selected
-      .filter((item) => !item.locked)
-      .map((item) => proxyRefs.current.get(item.uid))
-      .filter((node): node is HTMLDivElement => Boolean(node));
-    const nextGuides = scopeItems
-      .filter((item) => !selectedIds.includes(item.uid))
-      .map((item) => proxyRefs.current.get(item.uid))
-      .filter((node): node is HTMLDivElement => Boolean(node));
-    setTargets(nextTargets);
-    setGuidelines(nextGuides);
-  }, [overlay, selectedIds, scopeItems, selected]);
+  const targetIds = selected.filter((item) => !item.locked).map((item) => item.uid);
+  const guideIds = scopeItems
+    .filter((item) => !selectedIds.includes(item.uid))
+    .map((item) => item.uid);
+  const targetKey = JSON.stringify(targetIds);
+  const guideKey = JSON.stringify(guideIds);
 
   useLayoutEffect(() => {
-    moveableRef.current?.updateRect();
-  }, [selected, scale, size.width, size.height, targets]);
+    setContainerEl(overlay.current);
+  }, [overlay]);
+
+  function resolveProxies(ids: string[]) {
+    return ids
+      .map((uid) => proxyRefs.current.get(uid))
+      .filter((node): node is HTMLDivElement => Boolean(node));
+  }
+
+  // Moveable 会按目标数组的引用重建手势，几何预览不能触发重绑。
+  useLayoutEffect(() => {
+    setTargets(resolveProxies(targetIds));
+  }, [targetKey]);
+  useLayoutEffect(() => {
+    setGuidelines(resolveProxies(guideIds));
+  }, [guideKey]);
+
+  useLayoutEffect(() => {
+    if (!transformSnapshot.current) moveableRef.current?.updateRect();
+  }, [selected, scale, size.width, size.height, targets, transformSnapshot]);
 
   const editing = selected.find((item) => item.uid === editingElementId);
   const editingTable = editingCell
@@ -110,7 +122,7 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
           }}
           data-pptx-uid={item.uid}
           data-pptx-selectable={item.locked ? undefined : ""}
-          style={proxyStyle(item, scale)}
+          style={proxyStyle(transformSnapshot.current?.items.get(item.uid) ?? item, scale)}
         />
       ))}
 

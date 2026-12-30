@@ -39,10 +39,19 @@ export function resizeElement(
     width = rect.width * factor;
     height = rect.height * factor;
   }
+  return resizeFromAnchor(rect, [dx, dy], width, height);
+}
+
+export function resizeFromAnchor(
+  rect: Geometry,
+  [dx, dy]: number[],
+  width: number,
+  height: number,
+): Rect {
   // 中心沿局部尺寸变化量移动一半，旋回世界坐标后对边的锚点保持不动。
   const shift = rotateVector(
     { x: (dx * (width - rect.width)) / 2, y: (dy * (height - rect.height)) / 2 },
-    angle,
+    rect.rotate ?? 0,
   );
   const origin = center(rect);
   return {
@@ -50,6 +59,22 @@ export function resizeElement(
     top: origin.y + shift.y - height / 2,
     width,
     height,
+  };
+}
+
+export function translatedPosition(rect: Rect, [x, y]: number[], scale: number) {
+  return { left: rect.left + x / scale, top: rect.top + y / scale };
+}
+
+export function resizeGroupChild(
+  base: Rect,
+  event: { width: number; height: number; drag: { beforeTranslate: number[] } },
+  scale: number,
+): Rect {
+  return {
+    ...translatedPosition(base, event.drag.beforeTranslate, scale),
+    width: event.width / scale,
+    height: event.height / scale,
   };
 }
 

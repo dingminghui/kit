@@ -1,5 +1,6 @@
 import type { PptxPresentation, PptxSlideData } from "../types.js";
-import { findElementPath, groupScope, localUpdates } from "../utils/group.js";
+import { center } from "../utils/geometry.js";
+import { findElementPath, groupScope, localUpdates, worldToLocal } from "../utils/group.js";
 import { createPptxStore } from "../utils/history.js";
 import { AssetRegistry } from "../utils/normalize.js";
 import { patchRichTextHtml } from "../utils/richTextPatch.js";
@@ -15,6 +16,7 @@ import type {
   EditorCommand,
   GeometryUpdate,
   ImageCropRect,
+  ImageCropUpdate,
   PptxChangeSource,
   PptxEditorState,
   TableCellCoord,
@@ -330,13 +332,20 @@ export function createEditorRuntime(initial: UsePptxEditorOptions) {
   function cancelPreview() {
     endTransform(false);
   }
-  function previewImageCrop(uid: string, rect: ImageCropRect) {
+  function cropProps(update: ImageCropRect | ImageCropUpdate) {
+    if (!("rect" in update)) return { rect: update };
+    const { left, top, width, height, rect } = update;
+    if (!state.activeGroup) return { left, top, width, height, rect };
+    const mid = worldToLocal(center(update), state.activeGroup);
+    return { left: mid.x - width / 2, top: mid.y - height / 2, width, height, rect };
+  }
+  function previewImageCrop(uid: string, update: ImageCropRect | ImageCropUpdate) {
     if (!state.activeSlideId) return;
     const command: EditorCommand = {
       type: "UPDATE_ELEMENT_PROPS",
       slideId: state.activeSlideId,
       uid,
-      props: { rect },
+      props: cropProps(update),
     };
     if (!transform) {
       transform = [uid];

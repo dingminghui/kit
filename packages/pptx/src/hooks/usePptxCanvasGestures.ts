@@ -1,6 +1,6 @@
 import type { MouseEvent, PointerEvent, RefObject } from "react";
 import { useLayoutEffect, useRef } from "react";
-import type { GeometryUpdate, PptxEditorCanvasProps } from "../types.js";
+import type { EditableElement, GeometryUpdate, PptxEditorCanvasProps } from "../types.js";
 import { canvasKeys } from "../utils/canvasKeys.js";
 import { toLogicalDelta } from "../utils/geometry.js";
 import { doubleClickTarget, resolveHit } from "../utils/gestures.js";
@@ -35,10 +35,17 @@ export function usePptxCanvasGestures(
   } = editor;
   const elements = activeSlide?.elements ?? [];
   const overlay = useRef<HTMLDivElement>(null);
-  const transforming = useRef(false);
+  const transformSnapshot = useRef<{
+    items: Map<string, EditableElement>;
+    restore: () => void;
+  } | null>(null);
+  function releaseTransform() {
+    transformSnapshot.current?.restore();
+    transformSnapshot.current = null;
+  }
   useLayoutEffect(
     () => () => {
-      transforming.current = false;
+      releaseTransform();
       cancelPreview();
     },
     [editor.activeSlideId, scale, cancelPreview],
@@ -116,8 +123,8 @@ export function usePptxCanvasGestures(
   function cancel() {
     if (editor.cropElementId) {
       editor.finishImageCrop(false);
-    } else if (transforming.current || editor.isPreviewing) {
-      transforming.current = false;
+    } else if (transformSnapshot.current || editor.isPreviewing) {
+      releaseTransform();
       cancelPreview();
     } else if (editor.editingElementId) exitText();
     else if (selectedIds.length) editor.clearSelection();
@@ -125,7 +132,7 @@ export function usePptxCanvasGestures(
   }
   return {
     overlay,
-    transforming,
+    transformSnapshot,
     size: editor.presentation.size,
     scopeItems: editor.scopeElements,
     selected: editor.selectedElements,
@@ -147,10 +154,10 @@ export function usePptxCanvasGestures(
     capabilities,
     onKeyDown: capabilities.keyboard ? canvasKeys(editor, cancel) : undefined,
     previewGeometry(updates: GeometryUpdate[]) {
-      if (transforming.current) editor.previewGeometry(updates);
+      if (transformSnapshot.current) editor.previewGeometry(updates);
     },
     commitTransform() {
-      transforming.current = false;
+      releaseTransform();
       editor.commitTransform();
     },
   };

@@ -73,6 +73,10 @@ export interface ImageCropRect {
   b: number;
 }
 
+export interface ImageCropUpdate extends Rect {
+  rect: ImageCropRect;
+}
+
 export interface TableCellPatch {
   text?: string;
   fillColor?: string;
