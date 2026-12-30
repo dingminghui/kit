@@ -1,7 +1,8 @@
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useLayoutEffect, useMemo } from "react";
 import type { CanvasGestures } from "../../hooks/usePptxCanvasGestures.js";
-import type { TextElement } from "../../types.js";
+import type { PptxFontMap, TextElement } from "../../types.js";
+import { resolveFontFamily } from "../../utils/fonts.js";
 import { textOptions } from "../../utils/richText.js";
 import { slideTypography } from "../slide/PptxSlide.js";
 import { TextLayout } from "../slide/PptxTextElement.js";
@@ -9,6 +10,7 @@ import { TextLayout } from "../slide/PptxTextElement.js";
 interface InlineProps {
   element: TextElement;
   scale: number;
+  fontMap?: PptxFontMap;
   attach: CanvasGestures["attachTextEditor"];
   onExit: () => void;
 }
@@ -18,9 +20,13 @@ const inlineEditorCss =
   "[data-pptx-inline] .ProseMirror > :last-child { margin-bottom: 0 !important; }" +
   "[data-pptx-inline] .ProseMirror p:empty { min-height: 1em; min-block-size: 1lh; }";
 
-export function PptxInlineTextEditor({ element, scale, attach, onExit }: InlineProps) {
+export function PptxInlineTextEditor({ element, scale, fontMap, attach, onExit }: InlineProps) {
   const { uid, content, left, top, width, height, rotate } = element;
   const options = useMemo(() => textOptions(content, element.wrap), [content, element.wrap]);
+  const fontFamily = useMemo(
+    () => resolveFontFamily(slideTypography.fontFamily, fontMap),
+    [fontMap],
+  );
   const editor = useEditor({ ...options, immediatelyRender: false });
   useLayoutEffect(() => {
     if (!editor) return;
@@ -37,6 +43,7 @@ export function PptxInlineTextEditor({ element, scale, attach, onExit }: InlineP
         position: "absolute",
         transformOrigin: "top left",
         ...slideTypography,
+        fontFamily,
         left: left * scale,
         top: top * scale,
         width,

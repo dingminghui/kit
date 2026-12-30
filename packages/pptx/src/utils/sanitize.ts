@@ -169,6 +169,22 @@ function trimEdgeParagraphMargins(root: DocumentFragment) {
   if (last && blockEdgeTags.has(last.tagName)) last.style.marginBottom = "0";
 }
 
+function syncParagraphStrutFontSize(root: DocumentFragment) {
+  // pptxtojson 把 line-height 写在 <p> 上而把 font-size 写在内部 <span> 上；
+  // 若 <p> 沿用画布默认的 12px，CSS strut 的超大 half-leading 会把整行撑高并导致大标题底部裁切。
+  for (const p of root.querySelectorAll<HTMLParagraphElement>("p")) {
+    if (p.style.fontSize || !p.style.lineHeight) continue;
+    let maxPx = 0;
+    for (const span of p.querySelectorAll<HTMLElement>("span")) {
+      const match = /^(\d*\.?\d+)px$/i.exec(span.style.fontSize.trim());
+      if (!match) continue;
+      const size = Number.parseFloat(match[1]);
+      if (Number.isFinite(size) && size > maxPx) maxPx = size;
+    }
+    if (maxPx > 0) p.style.fontSize = `${formatCssNumber(maxPx)}px`;
+  }
+}
+
 function cleanText(html: string, wrap = true, options?: SanitizeHtmlOptions) {
   const adjustLineHeight = options?.adjustLineHeight ?? false;
   const lengthScale = options?.lengthScale ?? 1;
@@ -227,6 +243,7 @@ function cleanText(html: string, wrap = true, options?: SanitizeHtmlOptions) {
   }
   if (forRender) {
     trimEdgeParagraphMargins(template.content);
+    syncParagraphStrutFontSize(template.content);
     promoteListTextStyle(doc, template.content);
   }
   return template;

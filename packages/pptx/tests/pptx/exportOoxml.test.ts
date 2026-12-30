@@ -87,6 +87,19 @@ test("没有渐变补丁的幻灯片也补全空线条，保留已有线条", as
   assert.equal(xml, `<p:spPr><a:ln><a:noFill/></a:ln></p:spPr><p:spPr>${filled}</p:spPr>`);
 });
 
+test("含中文或东亚字体的文本 run 自动补齐 a:ea 并修正语言标记", async () => {
+  const cjkRun =
+    '<p:sp><p:txBody><a:p><a:r><a:rPr lang="en-US"><a:latin typeface="Microsoft YaHei"/></a:rPr><a:t>中文标题</a:t></a:r></a:p></p:txBody></p:sp>';
+  const latinRun =
+    '<p:sp><p:txBody><a:p><a:r><a:rPr lang="en-US"><a:latin typeface="Arial"/></a:rPr><a:t>English</a:t></a:r></a:p></p:txBody></p:sp>';
+  const xml = await patchSlide(cjkRun + latinRun, []);
+  assert.match(
+    xml,
+    /<a:rPr lang="zh-CN"><a:latin typeface="Microsoft YaHei"\/><a:ea typeface="Microsoft YaHei"\/><\/a:rPr><a:t>中文标题<\/a:t>/,
+  );
+  assert.match(xml, /<a:rPr lang="en-US"><a:latin typeface="Arial"\/><\/a:rPr><a:t>English<\/a:t>/);
+});
+
 test("空色标与全部无效的色标在形状和背景导出时均不留下占位", async () => {
   const size = { width: 864, height: 486 };
   for (const colors of [[], [{ pos: "0%", color: "invalid" }]]) {

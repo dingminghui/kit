@@ -108,9 +108,21 @@ export interface PptxDocumentOptions {
   onStatusChange?: (status: PptxStatus) => void;
 }
 
+export interface PptxWebFontSource {
+  url?: string;
+  format?: string;
+  local?: string | string[];
+  weight?: string;
+  style?: string;
+  unicodeRange?: string;
+}
+
+export type PptxFontSource = string | PptxWebFontSource | readonly PptxWebFontSource[];
+export type PptxFontMap = Record<string, PptxFontSource>;
+
 export interface PptxFontOptions {
-  /** 原始字体名到替代字体链的映射，仅影响渲染，导出保留原字体名。 */
-  fontMap?: Record<string, string>;
+  /** 原始字体名到渲染字体源（本地字体链或 WebFont URL）的映射，仅影响渲染，导出保留原字体名。 */
+  fontMap?: PptxFontMap;
   onMissingFonts?: (fonts: string[]) => void;
 }
 

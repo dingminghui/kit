@@ -2,7 +2,8 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import type { Table } from "pptxtojson";
 import { useLayoutEffect, useMemo } from "react";
 import type { CanvasGestures } from "../../../hooks/usePptxCanvasGestures.js";
-import type { TableCellCoord } from "../../../types.js";
+import type { PptxFontMap, TableCellCoord } from "../../../types.js";
+import { resolveFontFamily } from "../../../utils/fonts.js";
 import { textOptions } from "../../../utils/richText.js";
 import { getTableCellRect } from "../../../utils/tableGeometry.js";
 import { slideTypography } from "../../slide/PptxSlide.js";
@@ -11,6 +12,7 @@ interface TableCellEditorProps {
   table: Table & { uid: string };
   cell: TableCellCoord;
   scale: number;
+  fontMap?: PptxFontMap;
   attach: CanvasGestures["attachTextEditor"];
   onExit: () => void;
   onMoveCell: (direction: 1 | -1) => void;
@@ -31,6 +33,7 @@ export function PptxTableCellEditor({
   table,
   cell,
   scale,
+  fontMap,
   attach,
   onExit,
   onMoveCell,
@@ -39,6 +42,10 @@ export function PptxTableCellEditor({
   const rect = getTableCellRect(table, cell.row, cell.col);
   const sessionId = `${table.uid}#${cell.row}:${cell.col}`;
   const options = useMemo(() => textOptions(data?.text ?? "", true), [data?.text]);
+  const fontFamily = useMemo(
+    () => resolveFontFamily(slideTypography.fontFamily, fontMap),
+    [fontMap],
+  );
   const editor = useEditor({ ...options, immediatelyRender: false });
 
   useLayoutEffect(() => {
@@ -60,6 +67,7 @@ export function PptxTableCellEditor({
         position: "absolute",
         transformOrigin: "top left",
         ...slideTypography,
+        fontFamily,
         left: (table.left + rect.left) * scale,
         top: (table.top + rect.top) * scale,
         width: rect.width,

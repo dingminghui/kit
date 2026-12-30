@@ -1,5 +1,7 @@
 import { TextAlign } from "@tiptap/extension-text-align";
 import { TextStyleKit } from "@tiptap/extension-text-style";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/react";
 import { Extension, Mark } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
@@ -122,6 +124,46 @@ const paragraphLayout = Extension.create({
           },
         },
       },
+    ];
+  },
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey("pptxParagraphStrut"),
+        props: {
+          decorations(state) {
+            const decorations: Decoration[] = [];
+            // 与只读态 syncParagraphStrutFontSize 保持一致：仅在渲染层把带行高的段落字号对齐到段内最大字号，
+            // 消除 12px 隐形 strut 撑高行框的问题，同时不污染写回的 HTML。
+            state.doc.descendants((node, pos) => {
+              if (node.type.name !== "paragraph") return;
+              const layout = typeof node.attrs.layout === "string" ? node.attrs.layout : "";
+              const hasLineHeight =
+                Boolean(node.attrs.rawLineHeight) || /line-height\s*:/i.test(layout);
+              if (!hasLineHeight) return;
+              let maxPx = 0;
+              node.descendants((child) => {
+                if (!child.isText) return;
+                for (const mark of child.marks) {
+                  if (mark.type.name !== "textStyle") continue;
+                  const raw =
+                    typeof mark.attrs.fontSize === "string" ? mark.attrs.fontSize.trim() : "";
+                  const match = /^(\d*\.?\d+)px$/i.exec(raw);
+                  if (!match) continue;
+                  const size = Number.parseFloat(match[1]);
+                  if (Number.isFinite(size) && size > maxPx) maxPx = size;
+                }
+              });
+              if (maxPx > 0) {
+                decorations.push(
+                  Decoration.node(pos, pos + node.nodeSize, { style: `font-size: ${maxPx}px` }),
+                );
+              }
+            });
+            return decorations.length ? DecorationSet.create(state.doc, decorations) : null;
+          },
+        },
+      }),
     ];
   },
 });

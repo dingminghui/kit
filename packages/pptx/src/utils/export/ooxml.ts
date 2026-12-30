@@ -4,6 +4,7 @@ import JSZip from "jszip";
 import type { GradientFill } from "pptxtojson";
 import type { EditableElement } from "../../types.js";
 import { normalizeColor } from "../htmlToRuns.js";
+import { hasCjkChar, isEastAsianFont, resolveExportFonts } from "./fonts.js";
 import type { LoadedMedia } from "./media.js";
 
 export const P = "http://schemas.openxmlformats.org/presentationml/2006/main";
@@ -267,6 +268,24 @@ export async function applyOoxmlPatches(
     // 空线条会让 PowerPoint 套用默认边框色。
     for (const line of Array.from(root.getElementsByTagNameNS(A, "ln"))) {
       if (!line.children.length) append(line, "a:noFill");
+    }
+    // pptxgenjs 仅写入 <a:latin>，含中文或东亚字体时补齐 <a:ea>，避免 PowerPoint 退回默认字体。
+    for (const run of Array.from(root.getElementsByTagNameNS(A, "r"))) {
+      const rPr = child(run, "a:rPr");
+      if (!rPr || child(rPr, "a:ea")) continue;
+      const latin = child(rPr, "a:latin");
+      const latinFace = latin?.getAttribute("typeface")?.trim();
+      if (!latinFace) continue;
+      const textNode = child(run, "a:t");
+      const runText = textNode?.textContent ?? "";
+      const isCjk = hasCjkChar(runText);
+      if (!isCjk && !isEastAsianFont(latinFace)) continue;
+      const eaFace = resolveExportFonts(latinFace)?.ea ?? latinFace;
+      append(rPr, "a:ea", { typeface: eaFace });
+      if (isCjk) {
+        const lang = rPr.getAttribute("lang");
+        if (!lang || lang === "en-US") rPr.setAttribute("lang", "zh-CN");
+      }
     }
     zip.file(path, serialize(root));
     if (rels) zip.file(relPath, serialize(rels));

@@ -1,6 +1,7 @@
 // 包的默认入口指向 UMD，直接使用 ESM 入口以兼容 Node 和浏览器。
 import { parse } from "pptxtojson/dist/index.js";
 import type { PptxPresentation } from "../types.js";
+import { collectPresentationFonts } from "./fonts.js";
 import { AssetRegistry } from "./normalize.js";
 import { extractSlideText } from "./sanitize.js";
 import { validatePptx } from "./source.js";
@@ -15,7 +16,7 @@ export async function parsePptx(buffer: ArrayBuffer): Promise<PptxPresentation> 
   const presentation: PptxPresentation = {
     slides,
     themeColors,
-    usedFonts,
+    usedFonts: collectPresentationFonts(usedFonts, slides),
     slideTexts: [],
     size: {
       width: Number.isFinite(size?.width) && size.width > 0 ? size.width : 960,

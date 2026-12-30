@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { useMemo } from "react";
-import type { PptxSize, PptxSlideData } from "../../types.js";
+import type { PptxFontMap, PptxSize, PptxSlideData } from "../../types.js";
 import { fillStyle } from "../../utils/fill.js";
 import { buildFontMapCss, resolveFontFamily } from "../../utils/fonts.js";
 import { ElementList } from "./PptxElementRenderer.js";
@@ -17,7 +17,7 @@ export interface PptxSlideProps {
   editingId?: string | null;
   visibleElementIds?: ReadonlySet<string>;
   enteringElementIds?: ReadonlySet<string>;
-  fontMap?: Record<string, string>;
+  fontMap?: PptxFontMap;
 }
 
 export const slideTypography = {

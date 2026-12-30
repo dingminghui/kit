@@ -1,4 +1,6 @@
 import type PptxGenJS from "pptxgenjs";
+import type { ExportFontPair } from "./export/fonts.js";
+import { hasCjkChar, resolveExportFonts } from "./export/fonts.js";
 import { visitHtml } from "./export/html.js";
 import type { Warn } from "./export/styles.js";
 import { safeLink } from "./sanitize.js";
@@ -185,12 +187,9 @@ function applyStyle(
   if (blocks.has(tag)) {
     applyParagraphSpacingAndIndent(opts, css, inListItem, ordered);
   }
-  const face = css
-    .get("font-family")
-    ?.split(",")[0]
-    .trim()
-    .replace(/^['"]|['"]$/g, "");
-  if (face && !/[<>&"]/.test(face)) opts.fontFace = face;
+  const rawFontFamily = css.get("font-family");
+  const exportFonts = rawFontFamily ? resolveExportFonts(rawFontFamily) : null;
+  if (exportFonts) opts.fontFace = exportFonts.latin;
   const clip = (css.get("background-clip") ?? css.get("-webkit-background-clip") ?? "").trim();
   const bgImage = css.get("background-image") ?? "";
   if (clip === "text" && /gradient\(/i.test(bgImage)) {
@@ -206,12 +205,14 @@ function applyStyle(
   if (highlight && highlight.transparency < 100) opts.highlight = highlight.color;
   const url = tag === "a" && safeLink(href);
   if (url) opts.hyperlink = { url };
+  return exportFonts ?? undefined;
 }
 
 const blocks = new Set(["p", "div", "li"]);
 interface Frame {
   tag: string;
   options: PptxGenJS.TextPropsOptions;
+  exportFonts?: ExportFontPair;
   ordered?: boolean;
   listDepth: number;
   inListItem: boolean;
@@ -249,11 +250,25 @@ export function htmlToRuns(html: string, warn?: Warn): PptxGenJS.TextProps[] {
           options.indentLevel = clamp(listDepth - 1, 1, 8);
         }
       }
-      applyStyle(options, tag, style, href, align, rawLineHeight, inListItem, ordered, warn);
-      stack.push({ tag, options, ordered, listDepth, inListItem, start: runs.length });
+      const nextExportFonts =
+        applyStyle(options, tag, style, href, align, rawLineHeight, inListItem, ordered, warn) ??
+        parent.exportFonts;
+      stack.push({
+        tag,
+        options,
+        exportFonts: nextExportFonts,
+        ordered,
+        listDepth,
+        inListItem,
+        start: runs.length,
+      });
     },
     text(text) {
-      const options = { ...stack.at(-1)!.options };
+      const frame = stack.at(-1)!;
+      const options = { ...frame.options };
+      if (frame.exportFonts) {
+        options.fontFace = hasCjkChar(text) ? frame.exportFonts.ea : frame.exportFonts.latin;
+      }
       const last = runs.at(-1);
       if (!text.trim() && (!last || last.options?.breakLine || /[\r\n]/.test(text))) return;
       // pptxgenjs 会将带有 bullet 的每个片段视为新段落。

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type Moveable from "react-moveable";
 
 import type { CanvasGestures } from "../../hooks/usePptxCanvasGestures.js";
-import type { Geometry } from "../../types.js";
+import type { Geometry, PptxFontMap } from "../../types.js";
 import { PptxImageCropper } from "./crop/PptxImageCropper.js";
 import { PptxMarqueeSelect } from "./overlay/PptxMarqueeSelect.js";
 import { PptxMoveableControls } from "./overlay/PptxMoveableControls.js";
@@ -22,7 +22,15 @@ function proxyStyle(rect: Geometry, scale: number) {
   };
 }
 
-export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; scale: number }) {
+export function PptxCanvasOverlay({
+  canvas,
+  scale,
+  fontMap,
+}: {
+  canvas: CanvasGestures;
+  scale: number;
+  fontMap?: PptxFontMap;
+}) {
   const {
     overlay,
     size,
@@ -133,6 +141,7 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
           key={"edit-" + editing.uid}
           element={editing}
           scale={scale}
+          fontMap={fontMap}
           attach={canvas.attachTextEditor}
           onExit={canvas.exitText}
         />
@@ -144,6 +153,7 @@ export function PptxCanvasOverlay({ canvas, scale }: { canvas: CanvasGestures; s
           table={editingTable}
           cell={editingCell}
           scale={scale}
+          fontMap={fontMap}
           attach={canvas.attachTextEditor}
           onExit={canvas.exitText}
           onMoveCell={canvas.moveTableCellEdit}

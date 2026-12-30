@@ -19,6 +19,7 @@ export type * from "./types.js";
 export { downloadPptx } from "./utils/actions.js";
 export * from "./utils/chartEdit.js";
 export { exportPptx } from "./utils/exportPptx.js";
+export { DEFAULT_PPTX_FONT_MAP, createPptxFontMap } from "./utils/fonts.js";
 export { collectSourceWarnings, inspectPptxFeatures } from "./utils/inspect.js";
 export { AssetRegistry, normalizePresentation } from "./utils/normalize.js";
 export { parsePptx, releasePptxResources } from "./utils/parse.js";

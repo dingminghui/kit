@@ -1,9 +1,11 @@
+import { useMemo } from "react";
 import { usePptxCanvasGestures } from "../../hooks/usePptxCanvasGestures.js";
 import { usePptxCanvasZoom } from "../../hooks/usePptxCanvasZoom.js";
 import { usePptxClipboard } from "../../hooks/usePptxClipboard.js";
 import { usePptxFonts } from "../../hooks/usePptxFonts.js";
 import { usePptxScale } from "../../hooks/usePptxScale.js";
 import type { PptxEditorCanvasProps } from "../../types.js";
+import { collectPresentationFonts } from "../../utils/fonts.js";
 import { PptxSlide } from "../slide/PptxSlide.js";
 import { PptxCanvasOverlay } from "./PptxCanvasOverlay.js";
 
@@ -23,7 +25,11 @@ export function PptxEditorCanvas(props: PptxEditorCanvasProps) {
     presentation: { size, themeColors },
   } = editor;
   const { scale, viewport } = usePptxScale(size, props);
-  usePptxFonts(editor.presentation.usedFonts, props);
+  const usedFonts = useMemo(
+    () => collectPresentationFonts(editor.presentation.usedFonts, editor.presentation.slides),
+    [editor.presentation.usedFonts, editor.presentation.slides],
+  );
+  usePptxFonts(usedFonts, props);
   const canvas = usePptxCanvasGestures(props, scale, viewport);
   const clipboard = usePptxClipboard(editor, scale, canvas.overlay, {
     clipboard: canvas.capabilities.clipboard,
@@ -92,7 +98,7 @@ export function PptxEditorCanvas(props: PptxEditorCanvasProps) {
             enteringElementIds={enteringElementIds}
             fontMap={props.fontMap}
           />
-          <PptxCanvasOverlay canvas={canvas} scale={scale} />
+          <PptxCanvasOverlay canvas={canvas} scale={scale} fontMap={props.fontMap} />
           {renderOverlay && (
             <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 20 }}>
               {renderOverlay({ scale, size })}

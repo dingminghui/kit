@@ -88,12 +88,12 @@ test("GROUP_ELEMENTS 编组、REORDER_ELEMENT 调序与 UPDATE_SLIDE_NOTE 备注
   }
 });
 
-test("htmlToRuns 正确导出字体与行距 lineSpacingMultiple", () => {
+test("htmlToRuns 正确导出字体（含 Windows 归一化）与行距 lineSpacingMultiple", () => {
   const runs = htmlToRuns(
     '<p><span style="font-family: PingFang SC; line-height: 1.5; font-size: 18px">正文内容</span></p>',
   );
   assert.equal(runs.length, 1);
-  assert.equal(runs[0].options?.fontFace, "PingFang SC");
+  assert.equal(runs[0].options?.fontFace, "Microsoft YaHei");
   assert.equal(runs[0].options?.lineSpacingMultiple, 1.5);
   assert.equal(runs[0].options?.fontSize, 18);
 });

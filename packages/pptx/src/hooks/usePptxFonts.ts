@@ -11,13 +11,12 @@ export function usePptxFonts(usedFonts: readonly string[] | undefined, options: 
   const mapKey = fontMap ? JSON.stringify(fontMap) : "";
 
   useEffect(() => {
-    if (!usedFonts?.length) return;
-    if (typeof document === "undefined" || typeof document.fonts?.check !== "function") return;
+    if (typeof document === "undefined") return;
 
     let cancelled = false;
     const report = () => {
       if (cancelled) return;
-      const missing = detectMissingFonts(usedFonts, fontMap);
+      const missing = usedFonts?.length ? detectMissingFonts(usedFonts, fontMap) : [];
       const signature = `${fontsKey}|${mapKey}|${missing.join("\0")}`;
       if (lastReported.current === signature) return;
       lastReported.current = signature;
@@ -25,7 +24,7 @@ export function usePptxFonts(usedFonts: readonly string[] | undefined, options: 
     };
 
     report();
-    const ready = document.fonts.ready;
+    const ready = document.fonts?.ready;
     if (ready && typeof ready.then === "function") {
       void ready.then(report);
     }
