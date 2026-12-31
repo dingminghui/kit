@@ -227,6 +227,8 @@ function cleanText(html: string, wrap = true, options?: SanitizeHtmlOptions) {
     if ((adjustLineHeight && style.lineHeight) || lineSpaceScale !== undefined) {
       style.lineHeight = resolveLineHeight(style.lineHeight, adjustLineHeight, lineSpaceScale);
     }
+    // 导入时禁用换行的段落自带 pre，重新开启换行时会覆盖外层文本框的设置。
+    if (forRender && wrap && style.whiteSpace === "pre") style.whiteSpace = "pre-wrap";
     if (!wrap && style.whiteSpace) style.whiteSpace = "pre";
     let css = normalizeCssLengths(style.cssText, lengthScale);
     if (keepTextGradient) {

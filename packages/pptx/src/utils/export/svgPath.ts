@@ -1,5 +1,6 @@
 import type PptxGenJS from "pptxgenjs";
 import type { Shape } from "pptxtojson";
+import { readRoundRectRadius } from "../shapeStyle.js";
 import { pxToIn } from "./styles.js";
 
 type ShapePoint = NonNullable<PptxGenJS.ShapeProps["points"]>[number];
@@ -265,15 +266,8 @@ export function svgPathToShapePoints(
 }
 
 export function extractRoundRectRadiusIn(shape: Shape): number | undefined {
-  if (shape.shapType !== "roundRect" || !shape.path) return undefined;
-  const match = /\bA\s*([+-]?\d*\.?\d+)[\s,]+([+-]?\d*\.?\d+)/i.exec(shape.path);
-  if (!match) return undefined;
-  const rx = Number.parseFloat(match[1]);
-  const ry = Number.parseFloat(match[2]);
-  if (!Number.isFinite(rx) || !Number.isFinite(ry) || rx <= 0 || ry <= 0) return undefined;
-  const vb = shape.pathViewBox;
-  const sx = vb && vb.width > 0 ? shape.width / vb.width : 1;
-  const sy = vb && vb.height > 0 ? shape.height / vb.height : 1;
-  const radiusPx = Math.min(rx * sx, ry * sy, Math.min(shape.width, shape.height) / 2);
-  return radiusPx > 0 ? pxToIn(radiusPx) : undefined;
+  const radius = readRoundRectRadius(shape);
+  if (radius === undefined) return;
+  // pptxgenjs 省略值为 0 的 rectRadius，使用舍入为 adj=0 的正值避免恢复默认圆角。
+  return radius === 0 ? Number.EPSILON : pxToIn(radius);
 }

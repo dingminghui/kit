@@ -35,7 +35,7 @@ function patternTile({ type, foregroundColor, backgroundColor }: PatternFill["va
 
 export function svgFill(fill?: Fill | null) {
   if (!fill) return { type: "color" as const, color: "none" };
-  if (fill.type === "color") return { type: "color" as const, color: fill.value };
+  if (fill.type === "color") return { type: "color" as const, color: fill.value || "none" };
   if (fill.type === "pattern") return patternTile(fill.value);
   if (fill.type === "image") {
     return {

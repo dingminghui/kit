@@ -1,13 +1,11 @@
 import type { LineEnd, Shape } from "pptxtojson";
 import { useId } from "react";
 import { svgFill } from "../../utils/fill.js";
+import { buildRoundRectPath, readRoundRectRadius } from "../../utils/shapeStyle.js";
 import { RichText, shadowStyle } from "./PptxTextElement.js";
 
 function fallbackPath({ shapType, width: w, height: h }: Shape) {
-  const r = Math.min(w, h) / 6;
   switch (shapType) {
-    case "roundRect":
-      return `M${r} 0H${w - r}Q${w} 0 ${w} ${r}V${h - r}Q${w} ${h} ${w - r} ${h}H${r}Q0 ${h} 0 ${h - r}V${r}Q0 0 ${r} 0Z`;
     case "ellipse":
       return `M0 ${h / 2}a${w / 2} ${h / 2} 0 1 0 ${w} 0a${w / 2} ${h / 2} 0 1 0 ${-w} 0Z`;
     case "triangle":
@@ -108,11 +106,23 @@ export function isValidSvgPath(path?: string) {
   return !/\b(?:NaN|Infinity)\b/i.test(path);
 }
 
+function shapeGeometry(element: Shape) {
+  const { width, height, path, pathViewBox } = element;
+  if (element.shapType === "roundRect") {
+    // 非等比缩放会把 SVG 圆弧拉成椭圆，需按导出的单一半径在实际尺寸下重绘。
+    if (!isValidSvgPath(path)) return buildRoundRectPath(width, height);
+    const radius = readRoundRectRadius(element);
+    if (radius !== undefined)
+      return buildRoundRectPath(width, height, radius / Math.min(width, height));
+  }
+  if (isValidSvgPath(path)) return { path, pathViewBox };
+  return { path: fallbackPath(element), pathViewBox: undefined };
+}
+
 export function PptxShapeElement({ element, editing }: { element: Shape; editing?: boolean }) {
   const id = useId();
-  const { width, height, headEnd, tailEnd, shadow, borderColor, path, isFlipH, isFlipV } = element;
-  const validPath = isValidSvgPath(path) ? path : undefined;
-  const box = validPath && element.pathViewBox;
+  const { width, height, headEnd, tailEnd, shadow, borderColor, isFlipH, isFlipV } = element;
+  const { path, pathViewBox: box } = shapeGeometry(element);
   const paint = svgFill(element.fill);
   const fill = paint.type === "color" ? paint.color : `url(#${id})`;
   const flipTransform =
@@ -143,7 +153,7 @@ export function PptxShapeElement({ element, editing }: { element: Shape; editing
           <ArrowMarker id={id + "-tail"} end={tailEnd} color={borderColor} />
         </defs>
         <path
-          d={validPath || fallbackPath(element)}
+          d={path}
           fill={element.strokeOnly ? "none" : fill}
           stroke={borderColor}
           strokeWidth={element.borderWidth}

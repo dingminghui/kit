@@ -23,4 +23,5 @@ export { DEFAULT_PPTX_FONT_MAP, createPptxFontMap } from "./utils/fonts.js";
 export { collectSourceWarnings, inspectPptxFeatures } from "./utils/inspect.js";
 export { AssetRegistry, normalizePresentation } from "./utils/normalize.js";
 export { parsePptx, releasePptxResources } from "./utils/parse.js";
+export { buildRoundRectPath, getRoundRectRadiusRatio } from "./utils/shapeStyle.js";
 export * from "./utils/stream.js";
