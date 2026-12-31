@@ -367,6 +367,10 @@ export async function applyOoxmlPatches(
     for (const line of Array.from(root.getElementsByTagNameNS(A, "ln"))) {
       if (!line.children.length) append(line, "a:noFill");
     }
+    // pptxgenjs 将 OOXML 标准预设 foldedCorner 拼错为 folderCorner，导致 WPS/PowerPoint 退化为矩形。
+    for (const geom of Array.from(root.getElementsByTagNameNS(A, "prstGeom"))) {
+      if (geom.getAttribute("prst") === "folderCorner") geom.setAttribute("prst", "foldedCorner");
+    }
     // pptxgenjs 仅写入 <a:latin>，含中文或东亚字体时补齐 <a:ea>，避免 PowerPoint 退回默认字体。
     for (const run of Array.from(root.getElementsByTagNameNS(A, "r"))) {
       const rPr = child(run, "a:rPr");

@@ -124,3 +124,19 @@ test("空色标与全部无效的色标在形状和背景导出时均不留下�
     assert.doesNotMatch(xml, /__kit_grad_|<a:gradFill|<a:solidFill|<p:bg>/);
   }
 });
+
+test("导出 foldedCorner 形状时修正 pptxgenjs 的 folderCorner 拼写为标准 OOXML 预设", async () => {
+  const size = { width: 864, height: 486 };
+  const shape = { ...createShape(size, "rect", "#1ba89b"), shapType: "foldedCorner", name: "折角" };
+  const doc = normalizePresentation({
+    size,
+    slides: [{ ...blankSlide(), elements: [shape] }],
+    slideTexts: [""],
+    themeColors: [],
+    usedFonts: [],
+  });
+  const { buffer } = await exportPptx(doc);
+  const xml = await readSlide(buffer);
+  assert.match(xml, /<a:prstGeom prst="foldedCorner"/);
+  assert.doesNotMatch(xml, /prst="folderCorner"/);
+});
