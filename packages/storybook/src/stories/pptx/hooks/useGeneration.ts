@@ -120,6 +120,8 @@ export function useGeneration(options: UseGenerationOptions = {}) {
     [editor],
   );
 
+  const { pushEvent } = stream;
+
   const deliverNextPage = useCallback(
     (shouldFocusNewSlide: boolean) => {
       const deck = deckRef.current;
@@ -133,7 +135,7 @@ export function useGeneration(options: UseGenerationOptions = {}) {
           failedPageIndex !== undefined && !readyIndexes.current.has(failedPageIndex)
             ? [failedPageIndex]
             : [];
-        stream.pushEvent({
+        pushEvent({
           type: "complete",
           taskId,
           totalSlides: total,
@@ -146,7 +148,7 @@ export function useGeneration(options: UseGenerationOptions = {}) {
       nextPageRef.current = pageIndex + 1;
 
       if (fatalAtPageIndex !== undefined && pageIndex === fatalAtPageIndex) {
-        stream.pushEvent({
+        pushEvent({
           type: "error",
           taskId,
           message: "上游模型服务响应超时（HTTP 504），生成已终止",
@@ -155,7 +157,7 @@ export function useGeneration(options: UseGenerationOptions = {}) {
       }
 
       if (failedPageIndex !== undefined && pageIndex === failedPageIndex) {
-        stream.pushEvent({
+        pushEvent({
           type: "slide_error",
           taskId,
           index: pageIndex,
@@ -172,7 +174,7 @@ export function useGeneration(options: UseGenerationOptions = {}) {
         index: pageIndex,
         slide: { slideId: pageId(pageIndex + 1), elements: [] },
       };
-      stream.pushEvent(readyEvent);
+      pushEvent(readyEvent);
       if (shouldFocusNewSlide && insertedIndex !== undefined) {
         setSlideIndex(insertedIndex);
         if (enableReveal) {
@@ -182,7 +184,7 @@ export function useGeneration(options: UseGenerationOptions = {}) {
       }
       setDeliveryTick((n) => n + 1);
     },
-    [appendDeckSlide, enableReveal, failedPageIndex, fatalAtPageIndex, stream.pushEvent],
+    [appendDeckSlide, enableReveal, failedPageIndex, fatalAtPageIndex, pushEvent],
   );
 
   // 自动翻页开启时：等待当前页逐块绘制完成后再推送并切到下一页，避免侧边栏抢跑提前出现。

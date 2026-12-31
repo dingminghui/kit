@@ -29,7 +29,9 @@ export function PptxMediaElement({ element, children }: MediaProps) {
         aria-label="幻灯片视频"
         style={{ width: "100%", height: "100%" }}
         src={element.blob}
-      />
+      >
+        <track kind="captions" />
+      </video>
     );
   return (
     <audio
@@ -38,6 +40,8 @@ export function PptxMediaElement({ element, children }: MediaProps) {
       aria-label="幻灯片音频"
       style={{ width: "100%", height: "100%" }}
       src={element.blob}
-    />
+    >
+      <track kind="captions" />
+    </audio>
   );
 }

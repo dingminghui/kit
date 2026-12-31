@@ -146,8 +146,7 @@ export function PptxImageCropper({ image, scale, onPreview, onFinish }: ImageCro
       </div>
       <div
         role="group"
-        aria-label="拖动或使用方向键平移图片"
-        tabIndex={0}
+        aria-label="裁切区域"
         style={{
           position: "absolute",
           left: `${l}%`,
@@ -155,13 +154,27 @@ export function PptxImageCropper({ image, scale, onPreview, onFinish }: ImageCro
           width: `${frame.visibleW}%`,
           height: `${frame.visibleH}%`,
           boxShadow: "inset 0 0 0 1px white, 0 0 0 1px black",
-          cursor: "move",
           pointerEvents: "auto",
           touchAction: "none",
         }}
-        onPointerDown={(event) => start(event)}
-        onKeyDown={(event) => nudge(event)}
       >
+        <button
+          type="button"
+          aria-label="拖动或使用方向键平移图片"
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            border: 0,
+            padding: 0,
+            background: "transparent",
+            cursor: "move",
+            touchAction: "none",
+          }}
+          onPointerDown={(event) => start(event)}
+          onKeyDown={(event) => nudge(event)}
+        />
         {handles.map(([handle, label, x, y, angle]) => (
           <button
             type="button"

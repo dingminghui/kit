@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { usePptxCanvasGestures } from "../../hooks/usePptxCanvasGestures.js";
 import { usePptxCanvasZoom } from "../../hooks/usePptxCanvasZoom.js";
 import { usePptxClipboard } from "../../hooks/usePptxClipboard.js";
@@ -44,6 +44,13 @@ export function PptxEditorCanvas(props: PptxEditorCanvasProps) {
     disabled: Boolean(editor.editingElementId || editor.cropElementId),
     onScaleChange: props.onScaleChange,
   });
+  useEffect(() => {
+    const root = viewport.current;
+    const handleKeyDown = canvas.onKeyDown;
+    if (!root || !handleKeyDown) return;
+    root.addEventListener("keydown", handleKeyDown);
+    return () => root.removeEventListener("keydown", handleKeyDown);
+  }, [viewport, canvas.onKeyDown]);
   return (
     <div
       ref={viewport}
@@ -52,8 +59,7 @@ export function PptxEditorCanvas(props: PptxEditorCanvasProps) {
       data-slide-id={editor.activeSlideId}
       role="region"
       aria-label="幻灯片编辑区"
-      tabIndex={0}
-      onKeyDown={canvas.onKeyDown}
+      tabIndex={-1}
       onPaste={clipboard.onPaste}
       onDragOver={clipboard.onDragOver}
       onDrop={clipboard.onDrop}

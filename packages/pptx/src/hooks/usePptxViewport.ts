@@ -52,6 +52,7 @@ export function usePptxViewport(props: PptxViewerProps, size: PptxSize, numSlide
     }),
   );
   const current = useRef(slide);
+  const slideRef = useLatest(slide);
   const scrolled = useRef<number | null>(null);
   const destination = useRef<number | null>(null);
   const onChange = useLatest(props.onSlideChange);
@@ -120,11 +121,12 @@ export function usePptxViewport(props: PptxViewerProps, size: PptxSize, numSlide
   );
 
   useLayoutEffect(() => {
-    current.current = slide;
+    const active = slideRef.current;
+    current.current = active;
     if (!numSlides) return;
-    if (scrolled.current !== slide) align(false);
+    if (scrolled.current !== active) align(false);
     scrolled.current = null;
-  }, [align, scale, numSlides, controlled]);
+  }, [align, scale, numSlides, controlled, slideRef]);
 
   useLayoutEffect(() => {
     if (!numSlides || viewMode === "single") return;

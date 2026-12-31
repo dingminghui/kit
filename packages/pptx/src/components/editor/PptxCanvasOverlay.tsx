@@ -22,6 +22,10 @@ function proxyStyle(rect: Geometry, scale: number) {
   };
 }
 
+function resolveProxies(map: Map<string, HTMLDivElement>, ids: string[]) {
+  return ids.map((uid) => map.get(uid)).filter((node): node is HTMLDivElement => Boolean(node));
+}
+
 export function PptxCanvasOverlay({
   canvas,
   scale,
@@ -77,18 +81,12 @@ export function PptxCanvasOverlay({
     setContainerEl(overlay.current);
   }, [overlay]);
 
-  function resolveProxies(ids: string[]) {
-    return ids
-      .map((uid) => proxyRefs.current.get(uid))
-      .filter((node): node is HTMLDivElement => Boolean(node));
-  }
-
   // Moveable 会按目标数组的引用重建手势，几何预览不能触发重绑。
   useLayoutEffect(() => {
-    setTargets(resolveProxies(targetIds));
+    setTargets(resolveProxies(proxyRefs.current, JSON.parse(targetKey) as string[]));
   }, [targetKey]);
   useLayoutEffect(() => {
-    setGuidelines(resolveProxies(guideIds));
+    setGuidelines(resolveProxies(proxyRefs.current, JSON.parse(guideKey) as string[]));
   }, [guideKey]);
 
   useLayoutEffect(() => {

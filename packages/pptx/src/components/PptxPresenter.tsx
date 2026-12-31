@@ -1,4 +1,3 @@
-import type { MouseEvent } from "react";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useLatest } from "../hooks/useLatest.js";
 import { usePptxDocument } from "../hooks/usePptxDocument.js";
@@ -189,16 +188,18 @@ export function PptxPresenter(props: PptxPresenterProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [exitFullscreen, goToSlide, onExit]);
 
-  const handleStageClick = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
-      if (!clickToAdvance) return;
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !clickToAdvance) return;
+    const handleStageClick = (event: MouseEvent) => {
       if (isInteractiveClick(event.target)) return;
       const selection = typeof window !== "undefined" ? window.getSelection()?.toString() : "";
       if (selection) return;
       nextSlide();
-    },
-    [clickToAdvance, nextSlide],
-  );
+    };
+    stage.addEventListener("click", handleStageClick);
+    return () => stage.removeEventListener("click", handleStageClick);
+  }, [clickToAdvance, nextSlide, stageRef]);
 
   const activeSlide = slide > 0 ? presentation?.slides[slide - 1] : undefined;
 
@@ -212,7 +213,7 @@ export function PptxPresenter(props: PptxPresenterProps) {
       data-fullscreen={isFullscreen || undefined}
       role="region"
       aria-label="幻灯片放映"
-      tabIndex={0}
+      tabIndex={-1}
       className={className}
       style={{
         position: "relative",
@@ -225,7 +226,6 @@ export function PptxPresenter(props: PptxPresenterProps) {
     >
       <div
         ref={stageRef}
-        onClick={handleStageClick}
         style={{
           position: "relative",
           flex: "1 1 0%",

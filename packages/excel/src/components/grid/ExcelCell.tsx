@@ -40,12 +40,19 @@ export function ExcelCell({
   return (
     <div
       role="gridcell"
+      tabIndex={selected ? 0 : -1}
       aria-rowindex={row + 1}
       aria-colindex={col + 1}
       aria-rowspan={cell?.rowSpan}
       aria-colspan={cell?.colSpan}
       aria-selected={selected}
       onClick={() => onSelect({ row, col })}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect({ row, col });
+        }
+      }}
       data-row={row}
       data-col={col}
       data-selected={selected}

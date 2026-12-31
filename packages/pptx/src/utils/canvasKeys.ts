@@ -1,4 +1,3 @@
-import type { KeyboardEvent } from "react";
 import type { Point, PptxEditorController } from "../types.js";
 
 const directions: Record<string, Point> = {
@@ -8,10 +7,10 @@ const directions: Record<string, Point> = {
   ArrowDown: { x: 0, y: 1 },
 };
 export function canvasKeys(editor: PptxEditorController, cancel: () => void) {
-  return (event: KeyboardEvent<HTMLDivElement>) => {
+  return (event: KeyboardEvent) => {
     if (
       event.defaultPrevented ||
-      event.nativeEvent.isComposing ||
+      event.isComposing ||
       event.target !== event.currentTarget ||
       event.altKey
     )

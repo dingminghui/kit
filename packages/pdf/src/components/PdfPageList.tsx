@@ -47,7 +47,7 @@ export function PdfPageList({
 }: PdfPageListProps) {
   return (
     <div
-      tabIndex={0}
+      tabIndex={-1}
       aria-label="PDF 正文"
       role="region"
       ref={viewport}

@@ -42,7 +42,7 @@ export function DocxViewer(props: DocxViewerProps) {
   return (
     <div
       ref={viewport}
-      tabIndex={0}
+      tabIndex={-1}
       aria-label="Word 正文"
       role="region"
       data-viewer="docx"

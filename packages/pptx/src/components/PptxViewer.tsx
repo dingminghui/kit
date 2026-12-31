@@ -63,7 +63,7 @@ export function PptxViewer(props: PptxViewerProps) {
       data-scale={scale}
       data-view-mode={viewMode}
       ref={viewport}
-      tabIndex={0}
+      tabIndex={-1}
       role="region"
       aria-label="幻灯片预览"
       className={className}

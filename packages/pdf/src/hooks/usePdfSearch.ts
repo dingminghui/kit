@@ -1,10 +1,15 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { RefObject } from "react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PdfSearchState, PdfViewerProps } from "../types.js";
 import type { PdfMatch } from "../utils/search.js";
 import { indexPage, searchPages } from "../utils/search.js";
 import { useSearchState } from "./useSearchState.js";
+
+const pageIndexCache = new WeakMap<
+  PDFDocumentProxy,
+  Map<number, Promise<ReturnType<typeof indexPage>>>
+>();
 
 /** 按文档缓存索引任务，连续输入时复用已加载和正在加载的页面。 */
 export function usePdfSearch(
@@ -17,8 +22,6 @@ export function usePdfSearch(
   navigate: (page: number, keepPosition?: boolean) => void,
   viewport: RefObject<HTMLDivElement | null>,
 ) {
-  const cache = useMemo(() => new Map<number, Promise<ReturnType<typeof indexPage>>>(), [pdf]);
-
   const [result, setResult] = useState<ReturnType<typeof searchPages>>();
   const [failed, setFailed] = useState(false);
   const [localIndex, setActive] = useState(0);
@@ -35,22 +38,28 @@ export function usePdfSearch(
   useEffect(() => {
     if (!keyword) return;
     let cancelled = false;
+    let cache = pageIndexCache.get(pdf);
+    if (!cache) {
+      cache = new Map();
+      pageIndexCache.set(pdf, cache);
+    }
+    const docCache = cache;
     async function search() {
       const pages = [];
       // 顺序提取以限制长文档的并发占用，切换关键词或卸载时停止请求后续页。
       for (let n = 1; n <= pdf.numPages; n++) {
-        let task = cache.get(n);
+        let task = docCache.get(n);
         if (!task) {
           task = pdf
             .getPage(n)
             .then((page) => page.getTextContent())
             .then(indexPage);
-          cache.set(n, task);
+          docCache.set(n, task);
         }
         try {
           pages.push(await task);
         } catch {
-          cache.delete(n);
+          docCache.delete(n);
           if (!cancelled) setFailed(true);
           return;
         }
@@ -63,7 +72,7 @@ export function usePdfSearch(
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [cache, pdf, keyword]);
+  }, [pdf, keyword]);
 
   const count = result?.matches.length ?? 0;
   const activeMatchIndex =

@@ -138,7 +138,7 @@ function TypeOptions({ chart, update }: ChartProps) {
         />
       )}
       {chart.chartType === "doughnutChart" && (
-        <label className="cluster justify-between">
+        <div className="cluster justify-between">
           内径比例（%）
           <span className="w-20">
             <Cell
@@ -147,7 +147,7 @@ function TypeOptions({ chart, update }: ChartProps) {
               commit={(holeSize) => update({ holeSize })}
             />
           </span>
-        </label>
+        </div>
       )}
       {chart.chartType === "lineChart" && (
         <div className="grid grid-cols-2">
@@ -171,7 +171,7 @@ function TypeOptions({ chart, update }: ChartProps) {
       )}
       {chart.chartType === "bubbleChart" && (
         <>
-          <label className="cluster justify-between">
+          <div className="cluster justify-between">
             气泡缩放比例（%）
             <span className="w-20">
               <Cell
@@ -183,7 +183,7 @@ function TypeOptions({ chart, update }: ChartProps) {
                 commit={(v) => update({ bubbleScale: Number(v) })}
               />
             </span>
-          </label>
+          </div>
           <Choice
             label="尺寸依据"
             value={chart.sizeRepresents ?? "area"}
@@ -208,7 +208,7 @@ export function ChartStyle({ chart, update, slices }: ChartProps & { slices: boo
   return (
     <>
       <TypeOptions chart={chart} update={update} />
-      <label className="cluster justify-between">
+      <div className="cluster justify-between">
         图表标题
         <span className="w-40">
           <Cell
@@ -218,7 +218,7 @@ export function ChartStyle({ chart, update, slices }: ChartProps & { slices: boo
             commit={(title) => update({ title })}
           />
         </span>
-      </label>
+      </div>
       <div className="grid grid-cols-2 border-t border-border pt-1">
         <Toggle
           label="显示图例"

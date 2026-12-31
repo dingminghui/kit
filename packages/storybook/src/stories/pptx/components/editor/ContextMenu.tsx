@@ -162,6 +162,7 @@ export function ContextMenu({ menu, editor, onClose }: ContextMenuProps) {
   return createPortal(
     <div
       role="menu"
+      tabIndex={-1}
       aria-label="画布右键菜单"
       className="fixed z-50 w-48 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg"
       style={{ left: Math.max(8, left), top: Math.max(8, top) }}

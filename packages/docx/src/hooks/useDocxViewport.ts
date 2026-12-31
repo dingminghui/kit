@@ -49,9 +49,10 @@ export function useDocxViewport(
     changeRef.current = onPageChange;
     scaleRef.current = onScaleChange;
   }, [onPageChange, onScaleChange]);
+  const hasWidth = width > 0;
   useLayoutEffect(() => {
-    if (pages && width) scaleRef.current?.(scale);
-  }, [pages, scale, !!width]);
+    if (pages && hasWidth) scaleRef.current?.(scale);
+  }, [pages, scale, hasWidth]);
 
   const select = useCallback((value: number) => {
     if (current.current === value) return;
