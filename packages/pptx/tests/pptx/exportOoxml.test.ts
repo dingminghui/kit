@@ -140,3 +140,40 @@ test("导出 foldedCorner 形状时修正 pptxgenjs 的 folderCorner 拼写为�
   assert.match(xml, /<a:prstGeom prst="foldedCorner"/);
   assert.doesNotMatch(xml, /prst="folderCorner"/);
 });
+
+test("图案填充按标准 OOXML a:pattFill 无损导出，无效预设时降级为纯色并告警", async () => {
+  const size = { width: 864, height: 486 };
+  const valid = {
+    ...createShape(size, "rect", "#000"),
+    name: "有效图案",
+    fill: {
+      type: "pattern" as const,
+      value: { type: "diagCross", foregroundColor: "#007D79", backgroundColor: "#E8F4F2" },
+    },
+  };
+  const invalid = {
+    ...createShape(size, "rect", "#000"),
+    name: "无效图案",
+    fill: {
+      type: "pattern" as const,
+      value: { type: "bad-pattern!", foregroundColor: "#007D79", backgroundColor: "#E8F4F2" },
+    },
+  };
+  const doc = normalizePresentation({
+    size,
+    slides: [{ ...blankSlide(), elements: [valid, invalid] }],
+    slideTexts: [""],
+    themeColors: [],
+    usedFonts: [],
+  });
+  const { buffer, warnings } = await exportPptx(doc);
+  const xml = await readSlide(buffer);
+  assert.match(
+    xml,
+    /<a:pattFill prst="diagCross"><a:fgClr><a:srgbClr val="007D79"\/><\/a:fgClr><a:bgClr><a:srgbClr val="E8F4F2"\/><\/a:bgClr><\/a:pattFill>/,
+  );
+  assert.deepEqual(
+    warnings.map((w) => w.code),
+    ["pattern-simplified"],
+  );
+});

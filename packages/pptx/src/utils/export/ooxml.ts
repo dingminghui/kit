@@ -1,7 +1,7 @@
 import type { Element } from "@xmldom/xmldom";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import JSZip from "jszip";
-import type { GradientFill } from "pptxtojson";
+import type { GradientFill, PatternFill } from "pptxtojson";
 import type { EditableElement } from "../../types.js";
 import { normalizeColor } from "../htmlToRuns.js";
 import { hasCjkChar, isEastAsianFont, resolveExportFonts } from "./fonts.js";
@@ -124,6 +124,26 @@ export function buildGradient(fill: GradientFill): Gradient | null {
       append(gradient, "a:lin", { ang, scaled: 0 });
     }
     return gradient;
+  };
+}
+
+export function buildPattern(fill: PatternFill): Gradient | null {
+  const prst = fill.value.type?.trim();
+  if (!prst || !/^[a-zA-Z0-9]+$/.test(prst)) return null;
+  const fg = normalizeColor(fill.value.foregroundColor);
+  const bg = normalizeColor(fill.value.backgroundColor);
+  if (!fg && !bg) return null;
+
+  return (props) => {
+    const pattern = append(props, "a:pattFill", { prst });
+    const addColor = (tag: "a:fgClr" | "a:bgClr", color: NonNullable<typeof fg>) => {
+      const rgb = append(append(pattern, tag), "a:srgbClr", { val: color.color });
+      const alpha = Math.round((100 - color.transparency) * 1000);
+      if (alpha < 100000) append(rgb, "a:alpha", { val: alpha });
+    };
+    if (fg) addColor("a:fgClr", fg);
+    if (bg) addColor("a:bgClr", bg);
+    return pattern;
   };
 }
 

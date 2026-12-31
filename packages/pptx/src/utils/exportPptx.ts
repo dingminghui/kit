@@ -14,7 +14,7 @@ import { addChart, addTable } from "./export/data.js";
 import type { LoadedImage } from "./export/media.js";
 import { imageLoader, loadMedia, mediaPoster } from "./export/media.js";
 import type { ObjectPatch, SlidePatch } from "./export/ooxml.js";
-import { applyOoxmlPatches, buildGradient } from "./export/ooxml.js";
+import { applyOoxmlPatches, buildGradient, buildPattern } from "./export/ooxml.js";
 import { fallbackShapeType, findPresetShapeType } from "./export/shapes.js";
 import type { Warn } from "./export/styles.js";
 import { outline, pxToIn, shadowProps, solidFill, verticalAlign } from "./export/styles.js";
@@ -79,6 +79,10 @@ function resolveShapeFill(
   if (fill?.type === "image") return { type: "none" };
   if (fill?.type === "gradient") {
     patch.gradient = buildGradient(fill) ?? undefined;
+    if (patch.gradient) return { color: "000000" };
+  }
+  if (fill?.type === "pattern") {
+    patch.gradient = buildPattern(fill) ?? undefined;
     if (patch.gradient) return { color: "000000" };
   }
   return solidFill(fill, warn) ?? { type: "none" };
@@ -326,6 +330,12 @@ async function addElements(ctx: Context, items: EditableElement[]): Promise<stri
   return markers;
 }
 
+function buildFillPatch(fill: EditableSlide["fill"]) {
+  if (fill?.type === "gradient") return buildGradient(fill);
+  if (fill?.type === "pattern") return buildPattern(fill);
+  return null;
+}
+
 async function setBackground(ctx: Context, fill: EditableSlide["fill"]) {
   const { slide, slideNumber, warn } = ctx;
   if (fill?.type === "image") {
@@ -334,7 +344,7 @@ async function setBackground(ctx: Context, fill: EditableSlide["fill"]) {
     else warn("背景图片读取失败，已跳过", "background-image-failed", "skipped");
     return;
   }
-  const gradient = fill?.type === "gradient" && buildGradient(fill);
+  const gradient = buildFillPatch(fill);
   if (gradient) {
     slide.background = { color: "FFFFFF" };
     ctx.ooxmlPatches.push({ slideNumber, target: "background", gradient });
