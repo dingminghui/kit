@@ -110,8 +110,11 @@ export interface EditableTextTarget {
 }
 
 /** 挑选当前页首个可见且面积充足的非锁定文本元素，避免点中过小装饰文本 */
-export async function findEditableTextTarget(page: Page): Promise<EditableTextTarget> {
-  const target = await page.evaluate(() => {
+export async function findEditableTextTarget(
+  page: Page,
+  textMatch = "",
+): Promise<EditableTextTarget> {
+  const target = await page.evaluate((match) => {
     const canvas = document.querySelector("[data-pptx-editor-canvas]");
     const slide = canvas?.querySelector<HTMLElement>("[data-pptx-slide]");
     if (!canvas || !slide) return null;
@@ -131,7 +134,7 @@ export async function findEditableTextTarget(page: Page): Promise<EditableTextTa
       // 跳过表格等复合容器，仅选取可直接进入内联文本编辑的文本块
       if (el.querySelector("table")) continue;
       const text = (el.textContent ?? "").trim();
-      if (text.length < 4 || !text.includes(textMatch)) continue;
+      if (text.length < 4 || (match && !text.includes(match))) continue;
       const rect = el.getBoundingClientRect();
       if (rect.width < 80 || rect.height < 20) continue;
       return {
