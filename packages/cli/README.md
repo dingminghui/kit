@@ -28,6 +28,17 @@ kit list
 kit create [项目名称]
 ```
 
+### add - 复制模块源码到当前项目
+
+以源码拷贝方式将 `pdf`、`docx`、`excel`、`pptx` 的无样式内核（`packages/<name>/src`）复制到目标项目的 `src/libs/<name>`，并自动向 `package.json` 合并并安装其第三方依赖。
+
+```bash
+kit add pptx
+kit add pdf docx excel pptx
+kit add --all
+kit add pptx --dir src/libs --overwrite --no-install
+```
+
 ## 添加新命令
 
 要添加新的命令（例如支持 Vue、Nuxt 等脚手架）：

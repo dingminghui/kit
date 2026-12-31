@@ -6,7 +6,7 @@ Kit is a pnpm workspace with a CLI, a Vite + React scaffold, four independent he
 
 | Package      | Name             | Role                                                   |
 | ------------ | ---------------- | ------------------------------------------------------ |
-| CLI          | `@kit/cli`       | `kit` binary: `list`, `create`                         |
+| CLI          | `@kit/cli`       | `kit` binary: `list`, `create`, `add`                  |
 | Scaffold     | `@kit/create`    | `kit create` — new Vite + React + TypeScript app       |
 | PDF          | `@kit/pdf`       | PDF rendering, thumbnails, search and outlines         |
 | Word         | `@kit/docx`      | DOCX rendering, heading navigation and search          |
@@ -55,6 +55,8 @@ Serve `packages/storybook/storybook-static` at the site root over HTTP after bui
 ```bash
 pnpm kit list
 pnpm kit create <project-name>
+pnpm kit add pptx
+pnpm kit add --all
 ```
 
 Aliases in root `package.json`: `pnpm kit`, `pnpm create`.

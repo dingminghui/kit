@@ -30,7 +30,7 @@ function showHelp(): void {
   console.log("  -h, --help     显示帮助信息");
   console.log("  -v, --version  显示版本号");
   console.log();
-  console.log(chalk.gray("提示: 运行 'kit create --help' 查看 create 命令的完整选项"));
+  console.log(chalk.gray("提示: 运行 'kit <命令> --help' 查看具体命令的完整选项"));
   console.log();
 }
 

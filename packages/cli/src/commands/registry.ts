@@ -1,3 +1,4 @@
+import { addCommand } from "./add/index.js";
 import { createCommand } from "./create.js";
 import type { Command } from "./types.js";
 
@@ -7,6 +8,7 @@ import type { Command } from "./types.js";
  */
 export const registeredCommands: Command[] = [
   createCommand,
+  addCommand,
   // 未来添加新命令只需在此处添加一行
 ];
 
