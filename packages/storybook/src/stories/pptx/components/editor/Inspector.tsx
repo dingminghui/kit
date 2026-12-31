@@ -1,6 +1,10 @@
 import { ChartEditor } from "./ChartEditor.js";
 import { LayerTree } from "./LayerTree.js";
 import { Opacity } from "./Opacity.js";
+import { FillPanel } from "./style/FillPanel.js";
+import { ImageMaskPanel } from "./style/ImageMaskPanel.js";
+import { ShadowPanel } from "./style/ShadowPanel.js";
+import { ShapeTextPanel } from "./style/ShapeTextPanel.js";
 import { TextFormat } from "./TextFormat.js";
 import type { EditorProps } from "./Toolbar.js";
 
@@ -49,21 +53,25 @@ function Geometry({ editor }: EditorProps) {
           </label>
         );
       })}
-      <Opacity editor={editor} item={item} />
+      {item.type === "image" && (
+        <Opacity
+          name="图片"
+          opacity={item.opacity ?? 1}
+          change={(opacity) => editor.updateElementProps(item.uid, { opacity })}
+        />
+      )}
     </fieldset>
   );
 }
 export function Inspector({ editor }: EditorProps) {
-  const [item] = editor.selectedElements;
+  const item = editor.selectedElements.length === 1 ? editor.selectedElements[0] : undefined;
   return (
     <aside
       data-pptx-keep-text-edit=""
       className="w-64 shrink-0 divide-y divide-border overflow-y-auto border-l border-border bg-card"
     >
-      {editor.selectedElements.length === 1 && item.type === "chart" && (
-        <ChartEditor key={item.uid} chart={item} editor={editor} />
-      )}
-      {editor.selectedElements.length === 1 && item.type === "math" && (
+      {item?.type === "chart" && <ChartEditor key={item.uid} chart={item} editor={editor} />}
+      {item?.type === "math" && (
         <section className="p-4">
           <h2 className="caption">原生公式</h2>
           <p className="text-xs text-secondary">
@@ -72,10 +80,22 @@ export function Inspector({ editor }: EditorProps) {
           </p>
         </section>
       )}
-      <section className="p-4">
+      <fieldset disabled={item?.locked} className="min-w-0 p-4">
         <h2 className="caption">文字格式</h2>
         <TextFormat editor={editor} />
-      </section>
+      </fieldset>
+      {item?.type === "image" && <ImageMaskPanel item={item} editor={editor} />}
+      {(item?.type === "text" || item?.type === "shape") && (
+        <fieldset
+          key={item.uid}
+          disabled={item.locked}
+          className="min-w-0 divide-y divide-border disabled:opacity-60"
+        >
+          <FillPanel item={item} editor={editor} />
+          <ShadowPanel item={item} editor={editor} />
+          <ShapeTextPanel item={item} editor={editor} />
+        </fieldset>
+      )}
       <section className="p-4">
         <h2 className="caption">位置与尺寸</h2>
         <Geometry editor={editor} />

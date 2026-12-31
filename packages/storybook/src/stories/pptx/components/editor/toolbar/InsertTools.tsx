@@ -7,6 +7,7 @@ import {
   ChartPie,
   ChartScatter,
   Circle,
+  CircleDot,
   Donut,
   ImagePlus,
   RectangleHorizontal,
@@ -34,6 +35,7 @@ const charts: readonly { type: EditableChartType; label: string; icon: typeof Ci
   { type: "doughnutChart", label: "环形图", icon: Donut },
   { type: "areaChart", label: "面积图", icon: ChartArea },
   { type: "scatterChart", label: "散点图", icon: ChartScatter },
+  { type: "bubbleChart", label: "气泡图", icon: CircleDot },
 ];
 
 function ChartPicker({ editor }: EditorProps) {
@@ -51,7 +53,7 @@ function ChartPicker({ editor }: EditorProps) {
           popup.current.style.left =
             Math.max(4, Math.min(rect.left, window.innerWidth - 196)) + "px";
           popup.current.style.top =
-            Math.max(4, Math.min(rect.bottom + 4, window.innerHeight - 120)) + "px";
+            Math.max(4, Math.min(rect.bottom + 4, window.innerHeight - 160)) + "px";
         }}
       />
       <div
