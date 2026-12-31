@@ -32,7 +32,14 @@ export interface ChartPatch extends Partial<ChartData> {
   showDataLabels?: boolean;
 }
 
-export type ChartElement = Chart & { showDataLabels?: boolean };
+export type ChartElement = Chart & {
+  showLegend?: boolean;
+  legendPos?: "b" | "t" | "l" | "r" | "tr";
+  showDataLabels?: boolean;
+  showPercent?: boolean;
+  dataLabelColor?: string;
+  dataLabelPosition?: "ctr" | "inEnd" | "outEnd" | "bestFit" | "t" | "b" | "l" | "r";
+};
 
 const defaults = ["#4472c4", "#ed7d31", "#a5a5a5", "#ffc000", "#5b9bd5", "#70ad47"];
 
@@ -203,7 +210,7 @@ export function updateChartElement(chart: ChartElement, patch: ChartPatch): Char
           ...(xValues && { xValues: xValues.slice() }),
           values: categories.map((_, i) => ({ x: String(i), y: finite(values[i], 0) })),
         }));
-  const result: CommonChart & { showDataLabels?: boolean } = {
+  const result: Extract<ChartElement, CommonChart> = {
     ...chart,
     chartType,
     data,

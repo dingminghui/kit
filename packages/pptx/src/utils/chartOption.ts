@@ -11,7 +11,8 @@ import type {
 } from "echarts/components";
 import type { ComposeOption } from "echarts/core";
 import type { Chart, ChartGroup, CommonChart } from "pptxtojson";
-import { chartColor, type ChartElement } from "./chartEdit.js";
+import type { ChartElement } from "./chartEdit.js";
+import { chartColor } from "./chartEdit.js";
 import { clamp } from "./source.js";
 
 export type PptxEChartsOption = ComposeOption<
@@ -57,13 +58,53 @@ function collectCategories(groups: Group[]) {
   return { keys, labels: keys.map((key) => categories.get(key) ?? key) };
 }
 
+function legendLayout(chart: ChartElement, fontSize: number) {
+  const legend: LegendComponentOption = {
+    show: chart.showLegend !== false,
+    itemWidth: fontSize * 0.9,
+    itemHeight: fontSize * 0.7,
+    textStyle: { fontSize },
+  };
+  const center = ["50%", "50%"];
+  const grid = {
+    top: Math.max(16, fontSize * 1.6),
+    left: Math.max(12, fontSize),
+    right: Math.max(12, fontSize),
+    bottom: Math.max(12, fontSize),
+    containLabel: true,
+  };
+  if (legend.show) {
+    const pos = chart.legendPos ?? "b";
+    if (pos === "l" || pos === "r" || pos === "tr") {
+      const side = pos === "l" ? "left" : "right";
+      legend.orient = "vertical";
+      legend[side] = 2;
+      legend.top = pos === "tr" ? 2 : "middle";
+      grid[side] += Math.min(chart.width * 0.25, fontSize * 6);
+      center[0] = pos === "l" ? "60%" : "40%";
+    } else {
+      const side = pos === "t" ? "top" : "bottom";
+      legend[side] = 2;
+      grid[side] = Math.max(28, fontSize * 2.6);
+      center[1] = pos === "t" ? "56%" : "44%";
+    }
+  }
+  return { legend, center, grid };
+}
+
 function buildPieOption(
-  chart: CommonChart & { showDataLabels?: boolean },
+  chart: Extract<ChartElement, CommonChart>,
   themeColors: string[],
   fontSize: number,
 ): PptxEChartsOption | null {
   const first = chart.data[0];
   if (!first?.values.length) return null;
+  const { legend, center } = legendLayout(chart, fontSize);
+  const inside =
+    chart.chartType === "doughnutChart" ||
+    chart.dataLabelPosition === "ctr" ||
+    chart.dataLabelPosition === "inEnd" ||
+    chart.dataLabelPosition === "bestFit";
   const rings = chart.chartType === "doughnutChart" ? chart.data : [first];
   const percent = Number.parseFloat(chart.holeSize ?? "");
   const hole = Number.isFinite(percent) ? clamp(percent, 10, 90) : 50;
@@ -77,12 +118,15 @@ function buildPieOption(
     return {
       type: "pie",
       name: ring.key || `系列 ${ringIndex + 1}`,
-      center: ["50%", "44%"],
+      center,
+      percentPrecision: 0,
       radius: chart.chartType === "doughnutChart" ? [`${r0}%`, `${r1}%`] : `${outer}%`,
       label: {
-        show: Boolean(chart.showDataLabels),
+        show: Boolean(chart.showDataLabels || chart.showPercent),
+        position: inside ? "inside" : "outside",
+        color: chart.dataLabelColor,
         fontSize: Math.max(9, fontSize * 0.9),
-        formatter: "{c}",
+        formatter: chart.showPercent ? "{d}%" : "{c}",
       },
       data: ring.values
         .filter((point) => Number.isFinite(point.y) && point.y !== 0)
@@ -99,12 +143,7 @@ function buildPieOption(
   return {
     animation: false,
     tooltip: { trigger: "item" },
-    legend: {
-      bottom: 2,
-      itemWidth: fontSize * 0.9,
-      itemHeight: fontSize * 0.7,
-      textStyle: { fontSize },
-    },
+    legend,
     series,
   };
 }
@@ -178,6 +217,7 @@ export function buildChartOption(
     const stackKey = stacked ? `stack-${groupIndex}` : undefined;
     const labelConfig = {
       show: Boolean(chart.showDataLabels),
+      color: chart.dataLabelColor,
       fontSize: Math.max(9, fontSize * 0.85),
       formatter: (params: { value?: unknown }) => {
         const raw = Array.isArray(params.value) ? params.value[1] : params.value;
@@ -224,7 +264,8 @@ export function buildChartOption(
           series.push({
             type: "scatter",
             name,
-            itemStyle: { color, opacity: 0.85 },
+            symbol: "circle",
+            itemStyle: { color, opacity: isBubble ? 0.85 : 1 },
             label: labelConfig,
             symbolSize: isBubble
               ? (val: number[]) => {
@@ -290,6 +331,7 @@ export function buildChartOption(
     return {
       type: "value" as const,
       max: percent ? 100 : undefined,
+      boundaryGap: !percent && isNumericX ? ([0, "10%"] as [number, string]) : undefined,
       axisLabel: {
         fontSize,
         formatter: percent ? "{value}%" : undefined,
@@ -298,9 +340,12 @@ export function buildChartOption(
     };
   });
 
+  const { legend, grid } = legendLayout(chart, fontSize);
+  if (axisIds.length > 1) grid.right = Math.max(grid.right, 16, fontSize * 1.2);
   const categoryAxis = isNumericX
     ? {
         type: "value" as const,
+        boundaryGap: [0, "10%"] as [number, string],
         axisLabel: { fontSize },
         splitLine: { lineStyle: { opacity: 0.2 } },
       }
@@ -309,19 +354,8 @@ export function buildChartOption(
   return {
     animation: false,
     tooltip: { trigger: isNumericX ? "item" : "axis" },
-    legend: {
-      bottom: 2,
-      itemWidth: fontSize * 0.9,
-      itemHeight: fontSize * 0.7,
-      textStyle: { fontSize },
-    },
-    grid: {
-      top: Math.max(16, fontSize * 1.6),
-      left: Math.max(12, fontSize),
-      right: axisIds.length > 1 ? Math.max(16, fontSize * 1.2) : Math.max(12, fontSize),
-      bottom: Math.max(28, fontSize * 2.6),
-      containLabel: true,
-    },
+    legend,
+    grid,
     xAxis: horizontal ? valueAxes : categoryAxis,
     yAxis: horizontal ? categoryAxis : valueAxes,
     series,

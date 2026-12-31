@@ -5,6 +5,7 @@ import type {
   EditableSlide as EditorSlide,
   PptxEditorController,
 } from "./editor/types.js";
+import type { ChartElement } from "./utils/chartEdit.js";
 
 export type PreviewSource = string | File | Blob | ArrayBuffer | Uint8Array;
 export type PptxViewMode = "continuous" | "single";
@@ -64,7 +65,11 @@ export interface PptxElementMeta {
 }
 
 // pptxtojson 的 Group 声明只允许一层，编辑器需要保留嵌套组合与锁定元信息。
-export type PptxElement = (BaseElement | (Omit<Group, "elements"> & { elements: PptxElement[] })) &
+export type PptxElement = (
+  | Exclude<BaseElement, { type: "chart" }>
+  | ChartElement
+  | (Omit<Group, "elements"> & { elements: PptxElement[] })
+) &
   PptxElementMeta;
 export type PptxSlideData = Omit<Slide, "elements" | "layoutElements"> & {
   sourceSlideNumber?: number;

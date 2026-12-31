@@ -1,5 +1,5 @@
 import type { Editor } from "@tiptap/react";
-import type { BaseElement, Element, Fill, Group, Slide } from "pptxtojson";
+import type { Element, Fill, Group, Slide } from "pptxtojson";
 import type {
   PptxElement,
   PptxElementMeta,
@@ -10,7 +10,7 @@ import type {
   PptxSlideData,
   PptxSourceReport,
 } from "../types.js";
-import type { ChartElement, ChartPatch } from "../utils/chartEdit.js";
+import type { ChartPatch } from "../utils/chartEdit.js";
 import type { AssetRegistry } from "../utils/normalize.js";
 import type { createEditorRuntime } from "./runtime.js";
 
@@ -20,7 +20,7 @@ type WithUid<T> = (T extends { elements: (infer Child)[] }
   PptxElementMeta & { uid: string; rotate?: number };
 
 export type EditableElement = (
-  | WithUid<Exclude<BaseElement, { type: "chart" }> | ChartElement>
+  | WithUid<Exclude<PptxElement, { type: "group" }>>
   | (Omit<Group, "elements"> & {
       uid: string;
       elements: EditableElement[];

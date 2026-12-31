@@ -1,5 +1,6 @@
 import type PptxGenJS from "pptxgenjs";
 import type { Border, Chart, ChartGroup, Table, TableCell } from "pptxtojson";
+import type { ChartElement } from "../chartEdit.js";
 import { htmlToRuns, normalizeColor } from "../htmlToRuns.js";
 import type { Warn } from "./styles.js";
 import { pxToIn, verticalAlign } from "./styles.js";
@@ -134,6 +135,10 @@ function chartSeries(
   const options: PptxGenJS.IChartOpts = {};
   if (colors.length) options.chartColors = colors;
   if (chart.chartType === "scatterChart" || chart.chartType === "bubbleChart") {
+    if (chart.chartType === "scatterChart" && chart.style === "marker") {
+      options.lineSize = 0;
+      options.lineDataSymbol = "circle";
+    }
     const x = chart.data[0].values.map((point) => point.x);
     if (
       chart.data.some(
@@ -175,12 +180,30 @@ function chartSeries(
 
 export function addChart(
   slide: PptxGenJS.Slide,
-  chart: Chart,
+  chart: ChartElement,
   box: PptxGenJS.PositionProps,
   warn: Warn,
   objectName?: string,
 ) {
-  const options = { ...box, objectName };
+  const options: PptxGenJS.IChartOpts = {
+    ...box,
+    objectName,
+    showLegend: chart.showLegend !== false,
+    catAxisLabelFontSize: 10,
+    valAxisLabelFontSize: 10,
+  };
+  if (options.showLegend) {
+    options.legendPos = chart.legendPos ?? "b";
+    options.legendFontSize = 10;
+  }
+  if (chart.showPercent) {
+    options.showPercent = true;
+    options.dataLabelFormatCode = "0%";
+  }
+  if (chart.showDataLabels) options.showValue = true;
+  if (chart.dataLabelPosition) options.dataLabelPosition = chart.dataLabelPosition;
+  if (chart.dataLabelColor) options.dataLabelColor = normalizeColor(chart.dataLabelColor)?.color;
+
   if (chart.chartType !== "comboChart") {
     const series = chartSeries(chart, warn);
     if (series) slide.addChart(series.type, series.data, { ...options, ...series.options });

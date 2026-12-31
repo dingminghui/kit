@@ -2,6 +2,8 @@ import type { Element } from "@xmldom/xmldom";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import JSZip from "jszip";
 import type { PptxElement, PptxSlideData } from "../types.js";
+import type { ChartElement } from "./chartEdit.js";
+import { applyChartOoxml, CHART_NS } from "./chartOoxml.js";
 import { inferImageMime } from "./imageMime.js";
 
 const P14_NS = "http://schemas.microsoft.com/office/powerpoint/2010/main";
@@ -30,17 +32,19 @@ type MathElement = Extract<PptxElement, { type: "math" }>;
 type MediaElement = Extract<PptxElement, { type: "audio" | "video" }>;
 
 function collectNativeElements(slide: PptxSlideData) {
+  const charts: ChartElement[] = [];
   const math: MathElement[] = [];
   const media: MediaElement[] = [];
   function visit(elements: readonly PptxElement[]) {
     for (const item of elements) {
+      if (item.type === "chart") charts.push(item);
       if (item.type === "math") math.push(item);
       if (item.type === "audio" || item.type === "video") media.push(item);
       if (item.type === "group" || item.type === "diagram") visit(item.elements);
     }
   }
   visit(slide.elements);
-  return { math, media };
+  return { charts, math, media };
 }
 
 function hasDanglingRelAttr(node: Element): boolean {
@@ -162,7 +166,7 @@ function matchShapes<T extends { id: string }, S extends { id: string }>(items: 
     if (shape.id && !byId.has(shape.id)) byId.set(shape.id, shape);
   }
 
-  // 先保留所有精确匹配，避免缺少 ID 的元素按顺序取走后续元素的封面或公式。
+  // 先保留所有精确匹配，避免缺少 ID 的元素按顺序取走后续元素的原生数据。
   const remaining = new Set(shapes);
   const matches = items.map((item) => {
     const shape = byId.get(String(item.id));
@@ -190,25 +194,51 @@ function extractMediaShapes(root: Element) {
   return shapes;
 }
 
-async function attachMediaPosters(zip: JSZip, path: string, root: Element, items: MediaElement[]) {
+async function slideTargets(zip: JSZip, path: string) {
   const dir = path.slice(0, path.lastIndexOf("/") + 1);
   const rels = zip.file(dir + "_rels/" + path.slice(dir.length) + ".rels");
-  if (!rels) return;
+  const targets = { images: new Map<string, string>(), charts: new Map<string, string>() };
+  if (!rels) return targets;
   const relations = parseXmlDoc(await rels.async("string"));
-  if (!relations) return;
-
-  const images = new Map<string, string>();
-  for (const rel of Array.from(relations.children)) {
-    if (
-      rel.getAttribute("TargetMode") === "External" ||
-      !rel.getAttribute("Type")?.endsWith("/image")
-    )
-      continue;
+  for (const rel of Array.from(relations?.children ?? [])) {
     const id = rel.getAttribute("Id");
     const target = rel.getAttribute("Target");
-    if (id && target) images.set(id, resolveZipTarget(dir, target));
+    if (!id || !target || rel.getAttribute("TargetMode") === "External") continue;
+    const type = rel.getAttribute("Type");
+    if (type?.endsWith("/image")) targets.images.set(id, resolveZipTarget(dir, target));
+    if (type?.endsWith("/chart")) targets.charts.set(id, resolveZipTarget(dir, target));
   }
+  return targets;
+}
 
+async function attachCharts(
+  zip: JSZip,
+  root: Element,
+  items: ChartElement[],
+  charts: Map<string, string>,
+) {
+  const shapes = [];
+  for (const frame of Array.from(root.getElementsByTagNameNS(P_NS, "graphicFrame"))) {
+    const chart = frame.getElementsByTagNameNS(CHART_NS, "chart")[0];
+    if (!chart) continue;
+    const id = frame.getElementsByTagNameNS(P_NS, "cNvPr")[0]?.getAttribute("id")?.trim() ?? "";
+    shapes.push({ id, rel: chart.getAttributeNS(R_NS, "id") });
+  }
+  for (const { item, shape } of matchShapes(items, shapes)) {
+    const target = shape?.rel && charts.get(shape.rel);
+    const file = target && zip.file(target);
+    if (!file) continue;
+    const chart = parseXmlDoc(await file.async("string"));
+    if (chart) applyChartOoxml(item, chart);
+  }
+}
+
+async function attachMediaPosters(
+  zip: JSZip,
+  root: Element,
+  items: MediaElement[],
+  images: Map<string, string>,
+) {
   for (const { item, shape } of matchShapes(items, extractMediaShapes(root))) {
     const target = shape?.embed && images.get(shape.embed);
     if (!target) continue;
@@ -225,20 +255,25 @@ export async function attachPreservedNativeOoxml(
   slides: PptxSlideData[],
 ): Promise<void> {
   const targets = slides.map(collectNativeElements);
-  if (!targets.some(({ math, media }) => math.length || media.length)) return;
+  if (!targets.some(({ charts, math, media }) => charts.length || math.length || media.length))
+    return;
 
   const zip = await JSZip.loadAsync(buffer);
   const slidePaths = await resolveSlidePaths(zip);
 
-  for (const [i, { math, media }] of targets.entries()) {
-    if (!math.length && !media.length) continue;
+  for (const [i, { charts, math, media }] of targets.entries()) {
+    if (!charts.length && !math.length && !media.length) continue;
     const path = slidePaths[i] ?? `ppt/slides/slide${i + 1}.xml`;
     const file = zip.file(path);
     if (!file) continue;
 
     const root = parseXmlDoc(await file.async("string"));
     if (!root) continue;
-    if (media.length) await attachMediaPosters(zip, path, root, media);
+    if (charts.length || media.length) {
+      const relations = await slideTargets(zip, path);
+      if (charts.length) await attachCharts(zip, root, charts, relations.charts);
+      if (media.length) await attachMediaPosters(zip, root, media, relations.images);
+    }
     if (!math.length) continue;
     for (const { item, shape } of matchShapes(math, extractMathShapes(root))) {
       if (!shape) continue;
