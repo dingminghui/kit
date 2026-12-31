@@ -52,9 +52,18 @@ function readLabels(chart: ChartElement, labels: Element) {
   // pptxgenjs 在饼图和环形图中写入固定的默认值，实际格式以数据点的覆盖项为准。
   const point = child(labels, "dLbl");
   const setting = (name: string) => child(point, name) ?? child(labels, name);
-  chart.showDataLabels ??= readFlag(setting("showVal"));
-  chart.showPercent ??= readFlag(setting("showPercent"));
-  chart.dataLabelPosition ??= position(setting("dLblPos"), [
+  for (const [field, tag] of [
+    ["showDataLabels", "showVal"],
+    ["showPercent", "showPercent"],
+    ["showCatName", "showCatName"],
+    ["showSerName", "showSerName"],
+  ] as const) {
+    const value = readFlag(setting(tag));
+    if (value !== undefined) chart[field] ??= value;
+  }
+  const code = setting("numFmt")?.getAttribute("formatCode");
+  if (code) chart.dataLabelFormatCode ??= code;
+  const pos = position(setting("dLblPos"), [
     "ctr",
     "inEnd",
     "outEnd",
@@ -64,10 +73,73 @@ function readLabels(chart: ChartElement, labels: Element) {
     "l",
     "r",
   ]);
+  if (pos) chart.dataLabelPosition ??= pos;
   const color = setting("txPr")
     ?.getElementsByTagNameNS(DRAWING_NS, "srgbClr")[0]
     ?.getAttribute("val");
   if (color && /^[\da-f]{6}$/i.test(color)) chart.dataLabelColor ??= "#" + color;
+}
+
+function titleText(parent: Element | undefined) {
+  const tx = child(child(parent, "title"), "tx");
+  const rich = child(tx, "rich");
+  if (rich) {
+    const paragraphs = children(rich, "p", DRAWING_NS);
+    return (paragraphs.length ? paragraphs : [rich])
+      .map((p) =>
+        Array.from(p.getElementsByTagNameNS(DRAWING_NS, "t"), (node) => node.textContent).join(""),
+      )
+      .join("\n")
+      .trim();
+  }
+  const cache = child(child(tx, "strRef"), "strCache");
+  return children(cache, "pt")
+    .map((pt) => child(pt, "v")?.textContent)
+    .join("")
+    .trim();
+}
+
+function readNumber(parent: Element | undefined, tag: string) {
+  const value = child(parent, tag)?.getAttribute("val")?.trim().replace(/%$/, "");
+  if (value && Number.isFinite(Number(value))) return Number(value);
+}
+
+function readAxes(chart: ChartElement, area: Element | undefined) {
+  const values = children(area, "valAx");
+  const id = (axis: Element) => child(axis, "axId")?.getAttribute("val");
+  const pos = (axis: Element) => child(axis, "axPos")?.getAttribute("val");
+  let category = child(area, "catAx") ?? child(area, "dateAx");
+  if (chart.chartType === "scatterChart" || chart.chartType === "bubbleChart") {
+    const xId = child(child(area, chart.chartType), "axId")?.getAttribute("val");
+    category =
+      values.find((axis) => xId && id(axis) === xId) ?? values.find((axis) => pos(axis) === "b");
+    if (!category && values.length > 1) category = values[0];
+  }
+  const xTitle = titleText(category);
+  if (xTitle) chart.axisTitleX = xTitle;
+  const axes = values.filter((axis) => axis !== category);
+  const main = axes.find((axis) => pos(axis) === "l" || pos(axis) === "b") ?? axes[0];
+  if (!main) return;
+  const primaryId = id(main);
+  if (
+    chart.chartType === "comboChart" &&
+    primaryId &&
+    primaryId !== chart.groups[0]?.axisIds.at(-1)
+  )
+    chart.primaryAxisId = primaryId;
+  chart.showGridlines = !!child(main, "majorGridlines");
+  for (const axis of axes) {
+    const primary = axis === main;
+    const title = titleText(axis);
+    const code = child(axis, "numFmt")?.getAttribute("formatCode");
+    const scaling = child(axis, "scaling");
+    const min = readNumber(scaling, "min");
+    const max = readNumber(scaling, "max");
+    if (title) chart[primary ? "axisTitleY" : "secondaryAxisTitleY"] = title;
+    if (code) chart[primary ? "axisNumFmtY" : "secondaryAxisNumFmtY"] = code;
+    if (min !== undefined) chart[primary ? "axisMinY" : "secondaryAxisMinY"] = min;
+    if (max !== undefined) chart[primary ? "axisMaxY" : "secondaryAxisMaxY"] = max;
+  }
 }
 
 export function applyChartOoxml(chart: ChartElement, root: Element) {
@@ -75,7 +147,11 @@ export function applyChartOoxml(chart: ChartElement, root: Element) {
   if (!source) return;
   const legend = child(source, "legend");
   chart.showLegend = !!legend;
-  chart.legendPos = position(child(legend, "legendPos"), ["b", "t", "l", "r", "tr"]);
+  const legendPos = position(child(legend, "legendPos"), ["b", "t", "l", "r", "tr"]);
+  if (legendPos) chart.legendPos = legendPos;
+  const title = titleText(source);
+  if (title) chart.title = title;
+  readAxes(chart, child(source, "plotArea"));
 
   const plots = Array.from(child(source, "plotArea")?.children ?? []);
   const groups = chart.chartType === "comboChart" ? chart.groups : [chart];
@@ -85,7 +161,37 @@ export function applyChartOoxml(chart: ChartElement, root: Element) {
     );
     if (index < 0) continue;
     const [plot] = plots.splice(index, 1);
+    if (group.chartType === "bubbleChart") {
+      const scale = readNumber(plot, "bubbleScale");
+      if (scale !== undefined) group.bubbleScale = scale;
+      const represents = position(child(plot, "sizeRepresents"), ["area", "w"]);
+      if (represents) group.sizeRepresents = represents;
+      const negative = readFlag(child(plot, "showNegBubbles"));
+      if (negative !== undefined) group.showNegBubbles = negative;
+    }
     const series = children(plot, "ser");
+    if (group.chartType === "barChart") {
+      const gap = readNumber(plot, "gapWidth");
+      const overlap = readNumber(plot, "overlap");
+      if (gap !== undefined) chart.gapWidth ??= gap;
+      if (overlap !== undefined) chart.overlap ??= overlap;
+    }
+    if (group.chartType === "lineChart" || group.chartType === "scatterChart") {
+      const smooth = readFlag(
+        series.map((node) => child(node, "smooth")).find(Boolean) ?? child(plot, "smooth"),
+      );
+      if (smooth !== undefined) chart.smooth ??= smooth;
+      if (group.chartType === "scatterChart") {
+        const style = position(child(plot, "scatterStyle"), [
+          "marker",
+          "line",
+          "lineMarker",
+          "smooth",
+          "smoothMarker",
+        ]);
+        if (style) group.style = style;
+      }
+    }
     for (const [i, node] of series.entries()) {
       const item = group.data[i];
       if (item && "xlabels" in item) fillCategories(item, node);

@@ -2,7 +2,6 @@ import JSZip from "jszip";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createEditorRuntime } from "../../src/editor/runtime.js";
-import { chartLayout } from "../../src/utils/chart.js";
 import type { ChartElement, ChartPatch, EditableChartType } from "../../src/utils/chartEdit.js";
 import { createChart, getChartData, updateChartElement } from "../../src/utils/chartEdit.js";
 import { buildChartOption } from "../../src/utils/chartOption.js";
@@ -19,13 +18,14 @@ const kinds: EditableChartType[] = [
   "pieChart",
   "doughnutChart",
   "scatterChart",
+  "bubbleChart",
 ];
 
 function deck() {
   return { size, slides: [blankSlide()], slideTexts: [""], themeColors: [], usedFonts: [] };
 }
 
-test("六种图表均居中创建，示例数据可渲染，来回切换保留全部系列", () => {
+test("七种图表均居中创建，示例数据可渲染，来回切换保留全部系列", () => {
   for (const kind of kinds) {
     let chart = createChart(size, kind, ["#abcdef"]);
     assert.equal(chart.chartType, kind);
@@ -33,12 +33,15 @@ test("六种图表均居中创建，示例数据可渲染，来回切换保留�
     assert.equal(chart.top * 2 + chart.height, size.height);
     assert.equal(chart.colors[0], "#abcdef");
     assert.ok("data" in chart && chart.data.length && chart.data[0].values.length);
-    assert.equal(typeof chart.data[0].values[0].x, kind === "scatterChart" ? "number" : "string");
+    assert.equal(
+      typeof chart.data[0].values[0].x,
+      kind === "scatterChart" || kind === "bubbleChart" ? "number" : "string",
+    );
     const before = getChartData(chart)!;
     for (const chartType of kinds) {
       chart = updateChartElement(chart, { chartType });
       assert.equal(chart.chartType, chartType);
-      assert.ok(chartLayout(chart, []));
+      assert.ok(buildChartOption(chart, []));
       const after = getChartData(chart)!;
       assert.deepEqual(after.categories, before.categories);
       assert.deepEqual(
@@ -111,37 +114,50 @@ test("增删行列、重命名与配色同步更新，原对象不变", () => {
   assert.equal(chart.data[1].key, "净额");
   assert.equal(chart.data[0].xlabels["3"], "全年");
   assert.deepEqual(chart.data[1].values.at(-1), { x: "3", y: -11.5 });
-  assert.ok(chartLayout(chart, [])?.labels.some(({ text }) => text.endsWith("%")));
+  const axis = buildChartOption(chart, [])?.xAxis;
+  assert.ok(Array.isArray(axis));
+  assert.equal(axis[0].axisLabel?.formatter, "{value}%");
   assert.equal(
     updateChartElement(chart, { edit: { type: "cell", row: 0, col: 0, value: NaN } }),
     chart,
   );
 });
 
-test("空数据、单点、负数和非有限数字的标签布局安全，复杂图表保持只读", () => {
+test("空数据、单点、负数和非有限数字的标签布局安全，组合图不切换类型", () => {
   for (const kind of kinds) {
     const chart = createChart(size, kind);
     const empty = updateChartElement(chart, { series: [], categories: [] });
-    assert.equal(chartLayout(empty, []), null);
+    assert.equal(buildChartOption(empty, []), null);
     const single = updateChartElement(empty, {
       showDataLabels: true,
       categories: ["甲"],
       series: [{ name: "A", values: [-7], xValues: [NaN] }],
     });
-    const layout = chartLayout(single, []);
-    assert.ok(layout);
-    assert.equal(layout.dataLabels[0].text, "-7");
-    assert.doesNotMatch(JSON.stringify(layout), /NaN|Infinity|null/);
+    const option = buildChartOption(single, []);
+    assert.ok(Array.isArray(option?.series));
+    const first = option.series[0];
+    assert.equal(first.label?.show, true);
+    if (first.type === "pie") {
+      assert.equal(first.label?.formatter, "{c}");
+      assert.deepEqual(first.data?.[0], {
+        name: "甲",
+        value: 7,
+        itemStyle: { color: chart.colors[0] },
+      });
+    } else {
+      const formatter = first.label?.formatter;
+      assert.ok(typeof formatter === "function");
+      assert.equal(Reflect.apply(formatter, undefined, [{ value: first.data?.[0] }]), "-7");
+    }
+    assert.doesNotMatch(JSON.stringify(option), /NaN|Infinity|null/);
   }
-  const chart = createChart(size, "barChart");
-  const complex: ChartElement[] = [
-    { ...chart, chartType: "bubbleChart", data: [] },
-    { ...chart, chartType: "comboChart", groups: [] },
-  ];
-  for (const item of complex) {
-    assert.equal(getChartData(item), null);
-    assert.equal(updateChartElement(item, { chartType: "lineChart" }), item);
-  }
+  const combo: ChartElement = {
+    ...createChart(size, "barChart"),
+    chartType: "comboChart",
+    groups: [],
+  };
+  assert.equal(getChartData(combo), null);
+  assert.equal(updateChartElement(combo, { chartType: "lineChart" }), combo);
 });
 
 test("样式编辑保留原数据，环形图按扇区调整配色，折线标记可切换", () => {
@@ -153,10 +169,17 @@ test("样式编辑保留原数据，环形图按扇区调整配色，折线标�
   assert.equal(styled.data, ring.data);
   const next = updateChartElement(styled, { edit: { type: "deleteRow", index: 0 } });
   assert.equal(next.colors[0], ring.colors[1]);
-  assert.equal(chartLayout(next, [])?.dataLabels.length, 3);
+  const rings = buildChartOption(next, [])?.series;
+  assert.ok(Array.isArray(rings));
+  assert.equal(rings[0].label?.show, true);
+  assert.equal(rings[0].data?.length, 3);
   const line = updateChartElement(next, { chartType: "lineChart", marker: false });
-  assert.equal(chartLayout(line, [])?.dots.length, 0);
-  assert.equal(chartLayout(updateChartElement(line, { marker: true }), [])?.dots.length, 3);
+  for (const marker of [false, true]) {
+    const series = buildChartOption(updateChartElement(line, { marker }), [])?.series;
+    assert.ok(Array.isArray(series) && series[0].type === "line");
+    assert.equal(Boolean(series[0].showSymbol && series[0].symbolSize), marker);
+    assert.equal(series[0].data?.length, 3);
+  }
   const area = updateChartElement(line, { chartType: "areaChart", grouping: "stacked" });
   assert.ok(area.chartType === "areaChart");
   assert.equal(area.grouping, "stacked");
@@ -189,7 +212,7 @@ test("编辑器命令同步索引、选中状态、撤销重做，并跳过锁�
   }
 });
 
-test("六种图表导出保留类目，重新解析保留系列和数值", async () => {
+test("七种图表导出保留类目，重新解析保留系列和数值", async () => {
   const charts = kinds.map((kind) =>
     updateChartElement(createChart(size, kind), {
       categories: ["春季", "夏季", "秋季"],
@@ -213,7 +236,7 @@ test("六种图表导出保留类目，重新解析保留系列和数值", async
       assert.ok(item?.type === "chart");
       assert.equal(item.chartType, chart.chartType);
       const data = getChartData(item)!;
-      if (item.chartType === "scatterChart") {
+      if (item.chartType === "scatterChart" || item.chartType === "bubbleChart") {
         assert.deepEqual(data.series[0].xValues, [1, 2, 3]);
       } else if (item.chartType === "pieChart" || item.chartType === "doughnutChart") {
         assert.deepEqual(data.categories, ["春季", "夏季", "秋季"]);
@@ -230,7 +253,7 @@ test("六种图表导出保留类目，重新解析保留系列和数值", async
   }
 });
 
-test("buildChartOption 为六种图表及堆叠、数值标签生成有效 ECharts 配置", () => {
+test("buildChartOption 为七种图表及堆叠、数值标签生成有效 ECharts 配置", () => {
   for (const kind of kinds) {
     const chart = updateChartElement(createChart(size, kind, ["#224466", "#88aa22"]), {
       showDataLabels: true,

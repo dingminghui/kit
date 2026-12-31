@@ -28,10 +28,12 @@ export const slideTypography = {
   lineHeight: 1.2,
 };
 
+const emptyColors: string[] = [];
+
 export function PptxSlide({
   slide,
   size,
-  themeColors = [],
+  themeColors = emptyColors,
   slideNumber,
   interactive = true,
   editingId,
@@ -85,6 +87,7 @@ export function PptxSlide({
         <ElementList
           editingId={editingId}
           elements={[...slide.layoutElements, ...slide.elements]}
+          fontFamily={fontFamily}
           themeColors={themeColors}
           visibleElementIds={visibleElementIds}
           enteringElementIds={enteringElementIds}

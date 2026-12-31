@@ -16,6 +16,7 @@ function uidOf(element: Element) {
 interface ElementProps {
   editingId?: string | null;
   element: Element;
+  fontFamily?: string;
   themeColors: string[];
   entering?: boolean;
 }
@@ -23,12 +24,14 @@ interface ElementProps {
 export function ElementList({
   elements,
   editingId,
+  fontFamily,
   themeColors,
   visibleElementIds,
   enteringElementIds,
 }: {
   elements: Element[];
   editingId?: string | null;
+  fontFamily?: string;
   themeColors: string[];
   visibleElementIds?: ReadonlySet<string>;
   enteringElementIds?: ReadonlySet<string>;
@@ -47,6 +50,7 @@ export function ElementList({
           editingId={editingId}
           key={uid ?? `${element.id}-${index}`}
           element={element}
+          fontFamily={fontFamily}
           themeColors={themeColors}
           entering={Boolean(uid && enteringElementIds?.has(uid))}
         />
@@ -56,6 +60,7 @@ export function ElementList({
 
 function ElementContent({
   element,
+  fontFamily,
   themeColors,
   editingId,
   editing,
@@ -63,7 +68,12 @@ function ElementContent({
   switch (element.type) {
     case "group":
       return (
-        <ElementList editingId={editingId} elements={element.elements} themeColors={themeColors} />
+        <ElementList
+          editingId={editingId}
+          elements={element.elements}
+          fontFamily={fontFamily}
+          themeColors={themeColors}
+        />
       );
     case "shape":
       return <PptxShapeElement element={element} editing={editing} />;
@@ -79,7 +89,9 @@ function ElementContent({
       return <PptxTableElement element={element} editingCellKey={editingCellKey} />;
     }
     case "chart":
-      return <PptxChartElement element={element} themeColors={themeColors} />;
+      return (
+        <PptxChartElement element={element} fontFamily={fontFamily} themeColors={themeColors} />
+      );
     case "math":
       return <PptxMathElement element={element} />;
     case "diagram":
@@ -88,6 +100,7 @@ function ElementContent({
           <ElementList
             editingId={editingId}
             elements={element.elements}
+            fontFamily={fontFamily}
             themeColors={themeColors}
           />
         </PptxMediaElement>
@@ -100,6 +113,7 @@ function ElementContent({
 export const PptxElementRenderer = memo(function PptxElementRenderer({
   element,
   editingId,
+  fontFamily,
   themeColors,
   entering,
 }: ElementProps) {
@@ -129,6 +143,7 @@ export const PptxElementRenderer = memo(function PptxElementRenderer({
         editing={editing}
         editingId={editingId}
         element={element}
+        fontFamily={fontFamily}
         themeColors={themeColors}
       />
       {link && (

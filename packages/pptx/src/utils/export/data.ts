@@ -2,6 +2,7 @@ import type PptxGenJS from "pptxgenjs";
 import type { Border, Chart, ChartGroup, Table, TableCell } from "pptxtojson";
 import type { ChartElement } from "../chartEdit.js";
 import { htmlToRuns, normalizeColor } from "../htmlToRuns.js";
+import { createChartPatch } from "./chartPatch.js";
 import type { Warn } from "./styles.js";
 import { pxToIn, verticalAlign } from "./styles.js";
 
@@ -124,30 +125,25 @@ const charts: Partial<Record<Chart["chartType"], PptxGenJS.CHART_NAME>> = {
 };
 
 function chartSeries(
-  chart: Exclude<Chart, { chartType: "comboChart" }> | ChartGroup,
-  warn: Warn,
+  chart: Exclude<ChartElement, { chartType: "comboChart" }> | ChartGroup,
 ): PptxGenJS.IChartMulti | undefined {
   const type = charts[chart.chartType];
-  if (!type || !chart.data[0]?.values.length) return;
+  if (!type) return;
   const colors = chart.colors
     .map((value) => normalizeColor(value)?.color)
     .filter((value): value is string => !!value);
   const options: PptxGenJS.IChartOpts = {};
   if (colors.length) options.chartColors = colors;
   if (chart.chartType === "scatterChart" || chart.chartType === "bubbleChart") {
-    if (chart.chartType === "scatterChart" && chart.style === "marker") {
-      options.lineSize = 0;
-      options.lineDataSymbol = "circle";
+    const first = chart.data.find((row) => row.values.length);
+    if (!first) return;
+    if (chart.chartType === "scatterChart" && chart.style) {
+      options.lineSize = chart.style === "marker" ? 0 : 2;
+      options.lineDataSymbol = /marker/i.test(chart.style) ? "circle" : "none";
+      const smooth = "smooth" in chart ? chart.smooth : undefined;
+      options.lineSmooth = smooth ?? chart.style.startsWith("smooth");
     }
-    const x = chart.data[0].values.map((point) => point.x);
-    if (
-      chart.data.some(
-        (series) =>
-          series.values.length !== x.length || series.values.some((point, i) => point.x !== x[i]),
-      )
-    ) {
-      warn("图表已统一使用首个系列的横坐标", "chart-scatter-x-unified", "lossy");
-    }
+    const x = first.values.map((point) => point.x);
     const data: PptxGenJS.OptsChartData[] = [{ name: "横坐标", values: x }];
     for (const series of chart.data) {
       const row: PptxGenJS.OptsChartData = {
@@ -158,15 +154,9 @@ function chartSeries(
         row.sizes = series.values.map((point) => ("size" in point ? Number(point.size) : 1));
       data.push(row);
     }
-    if (
-      chart.chartType === "bubbleChart" &&
-      ((chart.bubbleScale && chart.bubbleScale !== 100) ||
-        chart.sizeRepresents === "w" ||
-        chart.showNegBubbles)
-    )
-      warn("气泡图已保留原始数值，气泡缩放与负值显示使用默认设置", "chart-bubble-style", "lossy");
     return { type, data, options };
   }
+  if (!chart.data[0]?.values.length) return;
   const data = chart.data.map((series) => ({
     name: series.key,
     labels: series.values.map((point) => series.xlabels[point.x] ?? point.x),
@@ -192,44 +182,73 @@ export function addChart(
     catAxisLabelFontSize: 10,
     valAxisLabelFontSize: 10,
   };
+  if (chart.title?.trim()) {
+    options.showTitle = true;
+    options.title = chart.title;
+  }
+  if (chart.axisTitleX) {
+    options.showCatAxisTitle = true;
+    options.catAxisTitle = chart.axisTitleX;
+  }
+  if (chart.axisTitleY) {
+    options.showValAxisTitle = true;
+    options.valAxisTitle = chart.axisTitleY;
+  }
+  if (chart.axisMinY !== undefined) options.valAxisMinVal = chart.axisMinY;
+  if (chart.axisMaxY !== undefined) options.valAxisMaxVal = chart.axisMaxY;
+  if (chart.axisNumFmtY) options.valAxisLabelFormatCode = chart.axisNumFmtY;
+  if (chart.showGridlines === false) options.valGridLine = { style: "none" };
+  if (chart.showCatName !== undefined) options.showLabel = chart.showCatName;
+  if (chart.showSerName !== undefined) options.showSerName = chart.showSerName;
+  if (chart.smooth !== undefined) options.lineSmooth = chart.smooth;
+  if (chart.gapWidth !== undefined) options.barGapWidthPct = chart.gapWidth;
+  if (chart.overlap !== undefined) options.barOverlapPct = chart.overlap;
   if (options.showLegend) {
     options.legendPos = chart.legendPos ?? "b";
     options.legendFontSize = 10;
   }
   if (chart.showPercent) {
     options.showPercent = true;
-    options.dataLabelFormatCode = "0%";
+    if (chart.chartType === "pieChart" || chart.chartType === "doughnutChart")
+      options.dataLabelFormatCode = "0%";
   }
+  if (chart.dataLabelFormatCode) options.dataLabelFormatCode = chart.dataLabelFormatCode;
   if (chart.showDataLabels) options.showValue = true;
   if (chart.dataLabelPosition) options.dataLabelPosition = chart.dataLabelPosition;
   if (chart.dataLabelColor) options.dataLabelColor = normalizeColor(chart.dataLabelColor)?.color;
 
   if (chart.chartType !== "comboChart") {
-    const series = chartSeries(chart, warn);
-    if (series) slide.addChart(series.type, series.data, { ...options, ...series.options });
-    else if (!charts[chart.chartType])
+    const series = chartSeries(chart);
+    if (series) {
+      slide.addChart(series.type, series.data, { ...options, ...series.options });
+      return createChartPatch(chart);
+    }
+    if (!charts[chart.chartType])
       warn(`暂不支持此图表类型（${chart.chartType}），已跳过`, "chart-unsupported", "skipped");
     else warn("图表缺少数据，已跳过", "chart-empty-skipped", "skipped");
     return;
   }
-  const groups = chart.groups
-    .map((group) => chartSeries(group, warn))
-    .filter((group) => group !== undefined);
+  const groups = chart.groups.flatMap((group) => {
+    const series = chartSeries(group);
+    return series ? [{ group, series }] : [];
+  });
   const main = groups[0];
   if (!main) {
     warn("组合图没有可导出的系列，已跳过", "chart-empty-skipped", "skipped");
     return;
   }
-  const compatible = groups.filter((group) => ["bar", "line", "area"].includes(group.type));
+  const compatible = groups.filter(({ series }) => ["bar", "line", "area"].includes(series.type));
   if (compatible.length < 2 || !compatible.includes(main)) {
-    slide.addChart(main.type, main.data, { ...options, ...main.options });
+    slide.addChart(main.series.type, main.series.data, { ...options, ...main.series.options });
     warn("组合图仅导出首个可用图表组", "chart-combo-primary", "lossy");
-    return;
+    return createChartPatch({ ...chart, ...main.group });
   }
   if (compatible.length !== chart.groups.length)
     warn("组合图仅保留有数据的柱形、折线与面积图组", "chart-combo-partial", "lossy");
-  if (new Set(chart.groups.map((group) => group.axisIds.join(","))).size > 1)
-    warn("组合图的多组坐标轴已合并为主坐标轴", "chart-combo-axes", "lossy");
   // 多组图表在 4.x 运行时从第二个参数读取选项，类型声明仍要求传入数组。
-  slide.addChart(compatible, options as unknown as []);
+  slide.addChart(
+    compatible.map(({ series }) => series),
+    options as unknown as [],
+  );
+  return createChartPatch({ ...chart, groups: compatible.map(({ group }) => group) });
 }

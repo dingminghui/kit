@@ -30,6 +30,7 @@ export type ObjectPatch = {
   gradient?: Gradient;
   mask?: string;
   media?: LoadedMedia;
+  chart?: (zip: JSZip, frame: Element, rels: Element) => Promise<void>;
   rawOoxml?: RawOoxmlPatch;
 };
 export type SlidePatch = { slideNumber: number } & (
@@ -356,6 +357,7 @@ export async function applyOoxmlPatches(
         continue;
       }
       const targets = nodes.get(patch.markerName) ?? [];
+      if (patch.chart && !targets.length) throw new Error("无法定位待写入的图表");
       const updatedTargets: Element[] = [];
       for (const node of targets) {
         if (patch.rawOoxml) {
@@ -374,6 +376,10 @@ export async function applyOoxmlPatches(
           geom.setAttribute("prst", patch.mask);
           while (geom.firstChild) geom.removeChild(geom.firstChild);
           append(geom, "a:avLst");
+        }
+        if (patch.chart) {
+          rels ??= await readXml(zip, relPath);
+          await patch.chart(zip, node, rels);
         }
         if (patch.media) {
           types ??= await readXml(zip, "[Content_Types].xml");

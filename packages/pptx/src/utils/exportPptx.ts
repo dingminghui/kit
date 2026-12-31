@@ -276,7 +276,7 @@ async function addElements(ctx: Context, items: EditableElement[]): Promise<stri
         addTable(slide, item, box, warn, objectName);
         break;
       case "chart":
-        addChart(slide, item, box, warn, objectName);
+        patch.chart = addChart(slide, item, box, warn, objectName);
         break;
       case "math": {
         if (item.rawOoxml) {
